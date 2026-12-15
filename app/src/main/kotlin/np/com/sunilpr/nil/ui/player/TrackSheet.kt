@@ -41,8 +41,7 @@ internal fun TrackPanel(sections: List<TrackSection>, modifier: Modifier = Modif
       val options = sections[index].options
       LazyColumn(
         Modifier.weight(1f),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
       ) {
         itemsIndexed(options, key = { i, _ -> "$index-$i" }) { _, option ->
           if (option.info) {
@@ -54,11 +53,11 @@ internal fun TrackPanel(sections: List<TrackSection>, modifier: Modifier = Modif
               selected = option.selected,
               leading = {
                 Box(Modifier.size(24.dp), Alignment.Center) {
-                  if (option.selected) Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                  if (option.selected) Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.primary)
                 }
               },
               trailing = if (option.playing) {
-                { Text("Playing", color = if (option.selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge) }
+                { Text("Playing", color = if (option.selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge) }
               } else null,
             )
           }

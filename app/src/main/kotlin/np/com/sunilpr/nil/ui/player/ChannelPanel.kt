@@ -80,8 +80,7 @@ internal fun ChannelPanel(
       LazyColumn(
         state = groupState,
         modifier = Modifier.weight(0.38f).fillMaxHeight(),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
       ) {
         items(names, key = { it ?: "" }) { name ->
           PanelRow(
@@ -96,8 +95,7 @@ internal fun ChannelPanel(
       LazyColumn(
         state = listState,
         modifier = Modifier.weight(0.62f).fillMaxHeight(),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
       ) {
         items(visibleChannels, key = { it.id }) { channel ->
           PanelRow(

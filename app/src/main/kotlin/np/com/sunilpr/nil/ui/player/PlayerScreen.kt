@@ -648,7 +648,7 @@ private fun PlayerContent(
     }
 
     if (buffering && error == null) {
-      ContainedLoadingIndicator(Modifier.align(Alignment.Center).size(88.dp))
+      ContainedLoadingIndicator(Modifier.align(Alignment.Center).size(48.dp))
     }
 
     val errorOverlay: @Composable BoxScope.() -> Unit = {
@@ -665,8 +665,8 @@ private fun PlayerContent(
           if (!inPip) {
             Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
               if (!isSample) SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
-              FilledIconButton(onClick = engine::retry, modifier = Modifier.size(88.dp)) {
-                Icon(painterResource(R.drawable.ic_refresh), "Retry", modifier = Modifier.size(44.dp))
+              FilledIconButton(onClick = engine::retry, modifier = Modifier.size(PlayButtonSize)) {
+                Icon(painterResource(R.drawable.ic_refresh), "Retry", modifier = Modifier.size(PlayIconSize))
               }
               if (!isSample) SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
             }
@@ -784,19 +784,9 @@ private fun PlayerContent(
 
 @Composable
 private fun HoldBadge(modifier: Modifier) {
-  Surface(
-    shape = MaterialTheme.shapes.extraLarge,
-    color = MaterialTheme.colorScheme.secondaryContainer,
-    modifier = modifier.playerInsets().padding(top = 56.dp),
-  ) {
-    Row(
-      Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(20.dp))
-      Text("2× speed", style = MaterialTheme.typography.titleMedium)
-    }
+  PlayerToast(modifier.playerInsets().padding(top = 56.dp)) {
+    Icon(painterResource(R.drawable.ic_forward), null, Modifier.size(20.dp))
+    Text("2× speed", style = MaterialTheme.typography.bodyMedium)
   }
 }
 

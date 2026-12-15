@@ -161,15 +161,15 @@ internal fun PlayerControls(
           SideButton(R.drawable.ic_previous, "Previous channel") { onStep(false) }
         }
         if (showPlay) {
-          FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(88.dp)) {
+          FilledIconButton(onClick = onPlayPause, modifier = Modifier.size(PlayButtonSize)) {
             Icon(
               painterResource(if (engine.playing) R.drawable.ic_pause else R.drawable.ic_play),
               if (engine.playing) "Pause" else "Play",
-              modifier = Modifier.size(44.dp),
+              modifier = Modifier.size(PlayIconSize),
             )
           }
         } else {
-          Spacer(Modifier.size(88.dp))
+          Spacer(Modifier.size(PlayButtonSize))
         }
         if (!isSample) {
           SideButton(R.drawable.ic_next, "Next channel") { onStep(true) }
@@ -179,7 +179,27 @@ internal fun PlayerControls(
   }
 }
 
-private val CircleShapeFull = androidx.compose.foundation.shape.CircleShape
+internal val PlayButtonSize = 64.dp
+internal val PlayIconSize = 32.dp
+
+/** Material 1 toast: a 2dp-cornered #323232 slab with white 14sp text, raised 6dp. */
+@Composable
+internal fun PlayerToast(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+  Surface(
+    shape = MaterialTheme.shapes.small,
+    color = Color(0xFF323232),
+    contentColor = Color.White,
+    shadowElevation = 6.dp,
+    modifier = modifier,
+  ) {
+    Row(
+      Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      content = content,
+    )
+  }
+}
 
 @Composable
 private fun TopButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
@@ -190,8 +210,8 @@ private fun TopButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit
 
 @Composable
 internal fun SideButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
-  FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(60.dp)) {
-    Icon(painterResource(icon), label, Modifier.size(28.dp))
+  FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+    Icon(painterResource(icon), label, Modifier.size(24.dp))
   }
 }
 
@@ -231,18 +251,16 @@ internal fun LockedControls(onUnlock: () -> Unit) {
 internal fun PlayerHud(hud: Hud) {
   Box(Modifier.fillMaxSize().playerInsets().padding(24.dp).padding(np.com.sunilpr.nil.ui.rememberCornerInset())) {
     if (hud.kind == HudKind.MESSAGE) {
-      Surface(
-        shape = CircleShapeFull,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp),
-      ) {
-        Text(hud.text, Modifier.padding(horizontal = 24.dp, vertical = 12.dp), style = MaterialTheme.typography.titleMedium)
+      PlayerToast(Modifier.align(Alignment.TopCenter).padding(top = 56.dp)) {
+        Text(hud.text, style = MaterialTheme.typography.bodyMedium)
       }
     } else {
       val brightness = hud.kind == HudKind.BRIGHTNESS
       Surface(
-        shape = CircleShapeFull,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+        shape = MaterialTheme.shapes.small,
+        color = Color(0xE6323232),
+        contentColor = Color.White,
+        shadowElevation = 6.dp,
         modifier = Modifier.align(if (brightness) Alignment.CenterStart else Alignment.CenterEnd).width(56.dp),
       ) {
         Column(
@@ -251,11 +269,12 @@ internal fun PlayerHud(hud: Hud) {
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Text(hud.text.ifEmpty { "${(hud.fraction * 100).roundToInt()}" }, style = MaterialTheme.typography.labelLarge)
+          val fill = if (hud.boosted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary
           Box(
-            Modifier.width(12.dp).height(140.dp).clip(CircleShapeFull).background(MaterialTheme.colorScheme.surfaceVariant),
+            Modifier.width(4.dp).height(140.dp).background(fill.copy(alpha = 0.3f)),
             contentAlignment = Alignment.BottomCenter,
           ) {
-            Box(Modifier.fillMaxWidth().fillMaxHeight(hud.fraction.coerceIn(0f, 1f)).background(if (hud.boosted) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary))
+            Box(Modifier.fillMaxWidth().fillMaxHeight(hud.fraction.coerceIn(0f, 1f)).background(fill))
           }
           Icon(
             painterResource(if (brightness) R.drawable.ic_brightness else R.drawable.ic_volume),

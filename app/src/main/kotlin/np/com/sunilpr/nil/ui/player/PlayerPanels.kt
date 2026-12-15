@@ -9,19 +9,19 @@ import np.com.sunilpr.nil.ui.m1.Text
 import android.content.res.Configuration
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import np.com.sunilpr.nil.ui.m1.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -57,21 +57,15 @@ internal fun SidePanel(
     MaterialTheme(colorScheme = MaterialTheme.colorScheme, typography = np.com.sunilpr.nil.ui.theme.M1Typography, shapes = np.com.sunilpr.nil.ui.theme.M1Shapes) {
       Surface(
         modifier = if (portrait) modifier.fillMaxSize() else modifier.fillMaxHeight().width(panelWidth),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        color = MaterialTheme.colorScheme.surface,
         contentColor = Color.White,
-        shape = if (portrait) RoundedCornerShape(0.dp) else RoundedCornerShape(0.dp),
+        shape = RectangleShape,
+        shadowElevation = 16.dp,
       ) {
         val insets = if (portrait) WindowInsets.safeDrawing
         else WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)
         Column(Modifier.windowInsetsPadding(insets).padding(top = inset, bottom = inset, end = inset)) {
-          if (subtitle != null) {
-            Text(
-              subtitle,
-              style = MaterialTheme.typography.titleMedium,
-              color = MaterialTheme.colorScheme.primary,
-              modifier = Modifier.padding(start = 28.dp, top = 16.dp, bottom = 4.dp),
-            )
-          }
+          if (subtitle != null) M1Subheader(subtitle)
           content()
         }
       }
@@ -91,29 +85,29 @@ internal fun PanelRow(
   leading: (@Composable () -> Unit)? = null,
   trailing: (@Composable () -> Unit)? = null,
 ) {
-  val ink = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else Color.White
+  val primary = MaterialTheme.colorScheme.primary
+  val ink = if (selected) primary else Color.White
   Row(
     modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(2.dp))
-      .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-      .clickable(onClick = onClick)
-      .heightIn(min = 56.dp)
-      .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 10.dp),
+      .background(if (selected) primary.copy(alpha = 0.12f) else Color.Transparent)
+      .selectable(selected = selected, role = Role.Button, onClick = onClick)
+      .heightIn(min = if (supporting != null) 64.dp else 48.dp)
+      .padding(horizontal = 16.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 16.dp),
+    horizontalArrangement = Arrangement.spacedBy(if (icon != null) 32.dp else 16.dp),
   ) {
-    if (icon != null) Icon(painterResource(icon), null, tint = ink)
+    if (icon != null) Icon(painterResource(icon), null, tint = if (selected) primary else Color.White.copy(alpha = 0.7f))
     leading?.invoke()
     Column(Modifier.weight(1f)) {
       ScrollingText(
         label,
         style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
         color = ink,
-        fontWeight = if (selected) FontWeight.SemiBold else null,
+        fontWeight = if (selected) FontWeight.Medium else null,
       )
       if (supporting != null) {
-        Text(supporting, color = ink.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(supporting, color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
     }
     trailing?.invoke()
@@ -128,7 +122,7 @@ private fun Chevron() {
 @Composable
 private fun CheckSlot(selected: Boolean) {
   Box(Modifier.size(24.dp), Alignment.Center) {
-    if (selected) Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+    if (selected) Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.primary)
   }
 }
 
@@ -160,8 +154,7 @@ internal fun MorePanel(
   ) {
     LazyColumn(
       Modifier.weight(1f),
-      contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
+      contentPadding = PaddingValues(vertical = 8.dp),
     ) {
       when (page) {
         MorePage.ROOT -> {
