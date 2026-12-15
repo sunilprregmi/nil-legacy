@@ -9,12 +9,17 @@ Zero tracking. No accounts. No subscriptions.
 [![Latest release](https://img.shields.io/github/v/release/sunilprregmi/nil-legacy?style=for-the-badge&label=release&color=2e7d6b)](https://github.com/sunilprregmi/nil-legacy/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/sunilprregmi/nil-legacy/total?style=for-the-badge&color=2e7d6b)](https://github.com/sunilprregmi/nil-legacy/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-2e7d6b?style=for-the-badge)](LICENSE)
-![Android 6 to 11](https://img.shields.io/badge/Android-6%20to%2011-2e7d6b?style=for-the-badge&logo=android&logoColor=white)
+![Android 7 to 11](https://img.shields.io/badge/Android-7%20to%2011-2e7d6b?style=for-the-badge&logo=android&logoColor=white)
 
 <a href="https://github.com/sunilprregmi/nil-legacy/releases/latest"><img src="https://raw.githubusercontent.com/machiav3lli/oandbackupx/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22np.com.sunilpr.nil.legacy%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fsunilprregmi%2Fnil-legacy%22%2C%22author%22%3A%22sunilprregmi%22%2C%22name%22%3A%22Nil%20Player%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22verifyLatestTag%5C%22%3Afalse%2C%5C%22sortMethodChoice%5C%22%3A%5C%22date%5C%22%2C%5C%22trackOnly%5C%22%3Afalse%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Eapp-release.%2A%5C%22%2C%5C%22invertAPKFilter%5C%22%3Afalse%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%2C%22overrideSource%22%3Anull%7D"><img src="https://github.com/user-attachments/assets/713d71c5-3dec-4ec4-a3f2-8d28d025a9c6" alt="Get it with Obtainium" height="80"></a>
 
 </div>
+
+> [!IMPORTANT]
+> **This is the legacy version, built for Android 7 to 11.**
+> If your device runs **Android 12 or newer**, use the main app instead: **https://github.com/sunilprregmi/nil/**
+> It has the full Material You look, themed icons and the latest features.
 
 > [!NOTE]
 > Nil Player does not include, host or provide any channels or content. You bring your own playlists and streams.
@@ -71,13 +76,17 @@ Adult channels are hidden by default and there is an optional parental lock. You
 
 ## Install
 
-This is the **legacy build** of Nil Player for **Android 6 to 11 (API 23 to 30)**. It also installs on newer Android versions, but on Android 12 or newer the [main app](https://github.com/sunilprregmi/nil) is the better choice.
+This is the **legacy build** of Nil Player for **Android 7 to 11 (API 24 to 30)**. It is meant for older phones, tablets and TV boxes that the main app no longer supports.
+
+> [!TIP]
+> **Have Android 12 or newer?** Use the main app at [github.com/sunilprregmi/nil](https://github.com/sunilprregmi/nil/). The legacy build also installs on newer Android versions, but the main app is the better choice there.
 
 Differences from the main app:
 
 - Classic Material colours only (pick a colour scheme in Settings). No Material You dynamic colour.
 - No themed or Material You app icon. Alternate app icons need Android 8 or newer.
 - Picture in picture needs Android 8 or newer, and automatic picture in picture needs Android 12 or newer.
+- Legacy builds may receive fewer new features than the main app.
 - It uses its own app id (`np.com.sunilpr.nil.legacy`), so it installs separately and does not share data with the main app.
 
 ### GitHub release

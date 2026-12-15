@@ -60,6 +60,11 @@ android {
     shaders = false
   }
 
+  lint {
+    // Deliberate: this legacy build targets API 30 for Android 7 to 11 and is not distributed via Google Play.
+    disable += "ExpiredTargetSdkVersion"
+  }
+
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
