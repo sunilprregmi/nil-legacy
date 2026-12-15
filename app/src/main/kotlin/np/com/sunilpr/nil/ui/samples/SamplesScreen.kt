@@ -3,6 +3,7 @@
 package np.com.sunilpr.nil.ui.samples
 
 import np.com.sunilpr.nil.ui.m1.ContainedLoadingIndicator
+import np.com.sunilpr.nil.ui.m1.LoadingIndicator
 
 import np.com.sunilpr.nil.ui.m1.MenuDefaults
 
@@ -190,7 +191,7 @@ fun SamplesScreen(onPlay: (Sample) -> Unit, bottomBar: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().padding(padding)) {
       Box(Modifier.fillMaxWidth().weight(1f)) {
         when (val current = state) {
-          SamplesState.Loading -> ContainedLoadingIndicator(Modifier.align(Alignment.Center))
+          SamplesState.Loading -> LoadingIndicator(Modifier.align(Alignment.Center))
           SamplesState.Failed -> Column(
             Modifier.align(Alignment.Center).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

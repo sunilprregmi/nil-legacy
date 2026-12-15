@@ -6,7 +6,7 @@
 
 package np.com.sunilpr.nil.ui.home
 
-import np.com.sunilpr.nil.ui.m1.LinearWavyProgressIndicator
+import np.com.sunilpr.nil.ui.m1.LinearProgressIndicator
 
 import np.com.sunilpr.nil.ui.m1.LoadingIndicator
 
@@ -123,11 +123,12 @@ fun HomeScreen(
   val anyHidden = providers.orEmpty().any { it.id in hidden }
   LaunchedEffect(anyHidden) { if (!anyHidden) showHidden = false }
 
-  LaunchedEffect(restore) {
-    if (restore is RestoreState.Finished) {
-      delay(5_000)
-      Backup.clear()
-    }
+  val snack = np.com.sunilpr.nil.ui.m1.LocalSnackbarHostState.current
+  val finished = restore as? RestoreState.Finished
+  LaunchedEffect(finished) {
+    val done = finished ?: return@LaunchedEffect
+    Backup.clear()
+    scope.launch { snack?.showSnackbar((if (done.success) "Restore complete: " else "Restore failed: ") + done.message) }
   }
 
   Scaffold(
@@ -170,7 +171,7 @@ fun HomeScreen(
 
     val area = Modifier.fillMaxSize().padding(padding)
     Column(area) {
-      RestoreBanner(restore, Modifier.padding(horizontal = 16.dp))
+      RestoreBanner(restore)
       Box(Modifier.fillMaxWidth().weight(1f)) {
         when {
           list == null || isGrid == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator() }
@@ -182,15 +183,15 @@ fun HomeScreen(
           ) {
             Text("All providers are hidden", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
-            FilledTonalButton(onClick = { showHidden = true }) { Text("Show hidden") }
+            Button(onClick = { showHidden = true }) { Text("Show hidden") }
           }
           else -> LazyVerticalGrid(
-            columns = GridCells.Fixed(if (isGrid) 3 else 1),
+            columns = GridCells.Fixed(if (isGrid) 2 else 1),
             state = gridState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 96.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (isGrid) 10.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (isGrid) 10.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (isGrid) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isGrid) 8.dp else 12.dp),
           ) {
             val recent = if (showHidden) continueWatching else continueWatching.filter { it.providerId !in hidden }
             if (recent.isNotEmpty()) {
@@ -214,48 +215,28 @@ fun HomeScreen(
                   { scope.launch { repository.setProviderFavourite(provider, !provider.isFavourite) } },
                   { onEdit(provider.id) },
                   { deleting = provider },
-                  isGrid,
+                  false,
                   provider.id in hidden,
                   { scope.launch { context.setProviderHidden(provider.id, provider.id !in hidden) } },
                 ) {
                   if (isGrid) {
-                    Column(
-                      Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                      horizontalAlignment = Alignment.CenterHorizontally,
-                      verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                      Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                        ProviderLogo(provider.logoType, provider.logoValue, Modifier.fillMaxSize(), size = null, seed = provider.id)
-                        if (count != null) {
-                          Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.align(Alignment.BottomEnd).border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
-                          ) {
-                            Text(
-                              countOf[provider.id].toString(),
-                              style = MaterialTheme.typography.labelMedium,
-                              modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                          }
-                        }
+                    Column(Modifier.fillMaxWidth()) {
+                      Box(Modifier.fillMaxWidth().aspectRatio(1.5f)) {
+                        ProviderLogo(provider.logoType, provider.logoValue, Modifier.fillMaxSize(), size = null, seed = provider.id, shape = androidx.compose.ui.graphics.RectangleShape)
                         if (provider.isFavourite) {
                           Icon(
                             painterResource(R.drawable.ic_star),
                             "Favourite",
-                            Modifier.align(Alignment.TopEnd).size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary,
+                            Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp),
+                            tint = MaterialTheme.colorScheme.secondary,
                           )
                         }
                       }
-                      ScrollingText(
-                        provider.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                      )
-                      if (showUrl && provider.sourceType == SourceType.URL) ProviderUrl(provider.source, TextAlign.Center)
+                      Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        ScrollingText(provider.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth())
+                        if (count != null) CountLine(count, TextAlign.Start)
+                        if (showUrl && provider.sourceType == SourceType.URL) ProviderUrl(provider.source, TextAlign.Start)
+                      }
                     }
                   } else {
                     Row(
@@ -292,11 +273,10 @@ fun HomeScreen(
   deleting?.let { provider ->
     AlertDialog(
       onDismissRequest = { deleting = null },
-      icon = { Icon(painterResource(R.drawable.ic_delete), null) },
       title = { Text("Delete provider?") },
       text = { Text("\"${provider.name}\" and its channels and favourites will be removed.") },
       confirmButton = {
-        Button(
+        TextButton(
           onClick = {
             deleting = null
             scope.launch {
@@ -306,14 +286,11 @@ fun HomeScreen(
               releaseFile(context, provider, providers.orEmpty())
             }
           },
-          colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError,
-          ),
+          colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) { Text("Delete") }
       },
       dismissButton = {
-        FilledTonalButton(onClick = { deleting = null }) { Text("Cancel") }
+        TextButton(onClick = { deleting = null }) { Text("Cancel") }
       },
     )
   }
@@ -414,85 +391,59 @@ private fun CountLine(text: String, align: TextAlign) {
 @Composable
 private fun EmptyHome(onAdd: () -> Unit, onRestore: () -> Unit) {
   Column(
-    Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
-    verticalArrangement = Arrangement.Bottom,
+    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
   ) {
-    Icon(
-      painterResource(R.drawable.ic_home),
-      null,
-      Modifier.size(56.dp),
-      tint = MaterialTheme.colorScheme.primary,
-    )
-    Spacer(Modifier.height(24.dp))
-    Text("Add your first provider", style = MaterialTheme.typography.headlineMedium)
+    Text("No providers yet", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
     Spacer(Modifier.height(8.dp))
     Text(
-      "Paste a playlist link, pick a file, or bring everything back from a backup.",
-      style = MaterialTheme.typography.bodyLarge,
+      "Add a playlist link or file, or restore a backup.",
+      style = MaterialTheme.typography.bodyMedium,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
+      textAlign = TextAlign.Center,
     )
-    Spacer(Modifier.height(32.dp))
-    Button(
-      onClick = onAdd,
-      modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-    ) {
-      Icon(painterResource(R.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
-      Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-      Text("Add provider", style = MaterialTheme.typography.titleMedium)
-    }
+    Spacer(Modifier.height(24.dp))
+    Button(onClick = onAdd) { Text("Add provider") }
     Spacer(Modifier.height(8.dp))
-    FilledTonalButton(
-      onClick = onRestore,
-      modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-    ) {
-      Icon(painterResource(R.drawable.ic_paste), null, Modifier.size(ButtonDefaults.IconSize))
-      Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-      Text("Restore from backup", style = MaterialTheme.typography.titleMedium)
-    }
+    TextButton(onClick = onRestore) { Text("Restore from backup") }
   }
 }
 
 @Composable
 private fun RestoreBanner(state: RestoreState, modifier: Modifier = Modifier) {
-  var last by remember { mutableStateOf<RestoreState?>(null) }
-  if (state !is RestoreState.Idle) last = state
+  var last by remember { mutableStateOf<RestoreState.Running?>(null) }
+  if (state is RestoreState.Running) last = state
   AnimatedVisibility(
-    visible = state !is RestoreState.Idle,
+    visible = state is RestoreState.Running,
     modifier = modifier,
     enter = expandVertically() + fadeIn(),
     exit = shrinkVertically() + fadeOut(),
   ) {
     val shown = last
-    val running = shown as? RestoreState.Running
-    val finished = shown as? RestoreState.Finished
-    val target = if (running != null && running.total > 0) running.done / running.total.toFloat() else if (finished != null) 1f else 0f
+    val determinate = shown != null && shown.total > 0
+    val target = if (shown != null && determinate) shown.done / shown.total.toFloat() else 0f
     val progress by animateFloatAsState(target, tween(400), label = "restore progress")
     Surface(
-      shape = RoundedCornerShape(2.dp),
-      color = if (finished != null && !finished.success) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
-      modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+      shape = androidx.compose.ui.graphics.RectangleShape,
+      color = MaterialTheme.colorScheme.surface,
+      shadowElevation = 2.dp,
+      modifier = Modifier.fillMaxWidth(),
     ) {
-      Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-          when {
-            finished != null -> if (finished.success) "Restore complete" else "Restore failed"
-            else -> "Restoring providers"
-          },
-          style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-          when {
-            finished != null -> finished.message
-            running != null && running.total > 0 -> "${running.done} of ${running.total} loaded"
-            else -> "Reading backup"
-          },
-          style = MaterialTheme.typography.bodyMedium,
-        )
-        if (running != null && running.total == 0) {
-          LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-        } else {
-          LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+      Column {
+        Row(
+          Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+          Text("Restoring providers", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+          Text(
+            if (shown != null && determinate) "${shown.done} / ${shown.total}" else "Reading backup",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
         }
+        if (determinate) LinearProgressIndicator(progress = { progress }) else LinearProgressIndicator()
       }
     }
   }

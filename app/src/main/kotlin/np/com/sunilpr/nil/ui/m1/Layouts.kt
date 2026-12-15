@@ -131,7 +131,7 @@ fun Scaffold(
 
       val padding = PaddingValues(
         start = insetLeft.toDp(),
-        top = (if (top.isEmpty()) insetTop else topHeight).toDp(),
+        top = (if (top.isEmpty()) insetTop else 0).toDp(),
         end = insetRight.toDp(),
         bottom = (bottomHeight ?: insetBottom).toDp(),
       )
@@ -174,30 +174,7 @@ interface TopAppBarScrollBehavior {
 }
 
 private class ExitUntilCollapsed(override val state: TopAppBarState) : TopAppBarScrollBehavior {
-  override val nestedScrollConnection = object : NestedScrollConnection {
-    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-      if (available.y > 0f) return Offset.Zero
-      val before = state.heightOffset
-      state.heightOffset = before + available.y
-      return if (before != state.heightOffset) available.copy(x = 0f) else Offset.Zero
-    }
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-      state.contentOffset += consumed.y
-      if (available.y < 0f || consumed.y < 0f) {
-        val before = state.heightOffset
-        state.heightOffset = before + consumed.y
-        return Offset(0f, state.heightOffset - before)
-      }
-      if (consumed.y == 0f && available.y > 0f) state.contentOffset = 0f
-      if (available.y > 0f) {
-        val before = state.heightOffset
-        state.heightOffset = before + available.y
-        return Offset(0f, state.heightOffset - before)
-      }
-      return Offset.Zero
-    }
-  }
+  override val nestedScrollConnection = object : NestedScrollConnection {}
 }
 
 object TopAppBarDefaults {
@@ -502,6 +479,9 @@ fun SnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
     }
   }
 }
+
+/** App-wide snackbar host (Material 1 "activity" feedback). Provided by the navigation root. */
+val LocalSnackbarHostState = androidx.compose.runtime.staticCompositionLocalOf<SnackbarHostState?> { null }
 
 /* ------------------------------------------------------------------ Swipe to dismiss */
 

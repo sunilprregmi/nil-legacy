@@ -57,6 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -108,8 +109,24 @@ import np.com.sunilpr.nil.ui.settings.AccentPicker
 import np.com.sunilpr.nil.ui.settings.GroupedItem
 import np.com.sunilpr.nil.ui.settings.InfoPage
 import np.com.sunilpr.nil.ui.settings.InfoPageScreen
+import np.com.sunilpr.nil.ui.theme.M1
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.luminance
 
-private enum class Step { WELCOME, POLICY, RESTORE, LOOK, ALLOW }
+private enum class Step(@param:DrawableRes val icon: Int, val title: String, val subtitle: String?) {
+  WELCOME(R.drawable.ic_play, "Welcome to Nil Player", "Plays almost anything"),
+  POLICY(R.drawable.ic_lock, "Before you start", "Only add content you have the right to watch."),
+  RESTORE(R.drawable.ic_paste, "Bring your providers", "Restore a backup file, or skip."),
+  LOOK(R.drawable.ic_brightness, "Pick a look", "Theme and colour"),
+  ALLOW(R.drawable.ic_refresh, "Stay up to date", "Optional. Keeps playlists fresh in the background."),
+}
 
 @Composable
 fun OnboardingScreen() {
@@ -121,10 +138,17 @@ fun OnboardingScreen() {
   var accepted by rememberSaveable { mutableStateOf(false) }
   var info by rememberSaveable { mutableStateOf<InfoPage?>(null) }
   val step = steps[index.coerceIn(0, steps.lastIndex)]
+  val snackbar = remember { SnackbarHostState() }
 
   var restoring by remember { mutableStateOf(false) }
   var restoreMessage by rememberSaveable { mutableStateOf<String?>(null) }
-  val importBackup = rememberBackupFileImporter(onBusy = { restoring = it }, onDone = { restoreMessage = it })
+  val importBackup = rememberBackupFileImporter(
+    onBusy = { restoring = it },
+    onDone = { message ->
+      restoreMessage = message
+      scope.launch { snackbar.showSnackbar(message) }
+    },
+  )
 
   fun go(to: Int) {
     forward = to > index
@@ -132,17 +156,16 @@ fun OnboardingScreen() {
   }
   BackHandler(enabled = index > 0) { if (!restoring) go(index - 1) }
 
-  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    val phase by animateFloatAsState(index.toFloat(), spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow), label = "backdrop")
-    WelcomeBackdrop(phase, if (step == Step.WELCOME) 1f else 0.55f)
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+  Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Column(Modifier.fillMaxSize()) {
+      SetupHeader(step)
       AnimatedContent(
         targetState = index,
         modifier = Modifier.weight(1f).fillMaxWidth(),
         transitionSpec = {
           val direction = if (forward) 1 else -1
-          (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 3 * direction } + fadeIn()) togetherWith
-            (slideOutHorizontally(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { -it / 3 * direction } + fadeOut())
+          (slideInHorizontally(tween(225)) { it / 4 * direction } + fadeIn(tween(225))) togetherWith
+            (slideOutHorizontally(tween(150)) { -it / 4 * direction } + fadeOut(tween(150)))
         },
         label = "setup step",
       ) { target ->
@@ -154,42 +177,33 @@ fun OnboardingScreen() {
           Step.ALLOW -> AllowPage()
         }
       }
-      Row(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        if (index > 0) {
-          TextButton(onClick = { go(index - 1) }, enabled = !restoring) { Text("Back") }
-        }
-        Spacer(Modifier.weight(1f))
-        Button(
-          onClick = {
-            if (index < steps.lastIndex) {
-              go(index + 1)
-            } else {
-              scope.launch {
-                context.setAskedNotifications()
-                context.setAskedBattery()
-                context.setAcceptedPolicyVersion(POLICY_VERSION)
-              }
+      SetupBar(
+        index = index,
+        count = steps.size,
+        back = if (index > 0) ({ go(index - 1) }) else null,
+        backEnabled = !restoring,
+        nextLabel = when (step) {
+          Step.WELCOME -> "Get started"
+          Step.POLICY -> "Agree"
+          Step.RESTORE -> if (restoreMessage == null) "Skip" else "Next"
+          Step.LOOK -> "Next"
+          Step.ALLOW -> "Done"
+        },
+        nextEnabled = (step != Step.POLICY || accepted) && !restoring,
+        onNext = {
+          if (index < steps.lastIndex) {
+            go(index + 1)
+          } else {
+            scope.launch {
+              context.setAskedNotifications()
+              context.setAskedBattery()
+              context.setAcceptedPolicyVersion(POLICY_VERSION)
             }
-          },
-          enabled = (step != Step.POLICY || accepted) && !restoring,
-          modifier = Modifier.heightIn(min = 56.dp).widthIn(min = 128.dp),
-        ) {
-          Text(
-            when (step) {
-              Step.WELCOME -> "Get started"
-              Step.POLICY -> "Agree"
-              Step.RESTORE -> if (restoreMessage == null) "Skip" else "Next"
-              Step.LOOK -> "Next"
-              Step.ALLOW -> "Done"
-            },
-            style = MaterialTheme.typography.titleMedium,
-          )
-        }
-      }
+          }
+        },
+      )
     }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp).windowInsetsPadding(WindowInsets.navigationBars))
   }
   info?.let {
     androidx.compose.ui.window.Dialog(
@@ -201,148 +215,111 @@ fun OnboardingScreen() {
   }
 }
 
+/** Extended Material 1 toolbar: primary colour, icon at the top, title on the 16dp keyline at the bottom. */
 @Composable
-private fun WelcomeBackdrop(phase: Float, strength: Float) {
-  if (true) return
-  val wave = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f * strength)
-  val arc = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.45f * strength)
-  Canvas(Modifier.fillMaxSize()) {
-    val stroke = Stroke(width = 2.dp.toPx())
-    val lobes = 12
-    val radius = size.width * 0.52f
-    val cx = size.width * (0.5f + 0.18f * sin(phase * 0.9f))
-    val cy = size.height * 0.02f
-    val path = Path()
-    val points = 360
-    for (i in 0..points) {
-      val t = i / points.toFloat() * 2f * PI.toFloat()
-      val r = radius * (1f - 0.05f + 0.05f * cos(lobes * t))
-      val x = cx + r * cos(t)
-      val y = cy + r * sin(t)
-      if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+private fun SetupHeader(step: Step) {
+  val colors = M1.colors
+  val welcome = step == Step.WELCOME
+  Column(Modifier.fillMaxWidth().shadow(4.dp).background(colors.toolbar)) {
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(colors.statusBar))
+    AnimatedContent(
+      targetState = step,
+      transitionSpec = { fadeIn(tween(225)) togetherWith fadeOut(tween(150)) },
+      label = "setup header",
+    ) { target ->
+      Column(
+        Modifier.fillMaxWidth().height(if (target == Step.WELCOME) 232.dp else 128.dp).padding(horizontal = 16.dp, vertical = 24.dp),
+        verticalArrangement = if (target == Step.WELCOME) Arrangement.SpaceBetween else Arrangement.Bottom,
+      ) {
+        if (target == Step.WELCOME) NilLogo(72.dp)
+        Column {
+          Text(target.title, style = MaterialTheme.typography.headlineMedium, color = colors.onToolbar)
+          if (target.subtitle != null && target != Step.WELCOME) {
+            Text(target.subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.onToolbar.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp))
+          }
+        }
+      }
     }
-    path.close()
-    drawPath(path, wave, style = stroke)
-    val shift = size.width * 0.12f * sin(phase * 0.7f)
-    drawOval(arc, Offset(-size.width * 0.55f + shift, size.height * 0.29f), Size(size.width * 2.1f, size.height * 0.95f), style = stroke)
-    drawOval(arc, Offset(-size.width * 1.1f - shift, size.height * 0.80f), Size(size.width * 1.7f, size.height * 0.75f), style = stroke)
   }
 }
 
 @Composable
-private fun WizardPage(
-  @DrawableRes icon: Int,
-  title: String,
-  subtitle: String?,
-  content: @Composable ColumnScope.() -> Unit = {},
+private fun SetupBar(
+  index: Int,
+  count: Int,
+  back: (() -> Unit)?,
+  backEnabled: Boolean,
+  nextLabel: String,
+  nextEnabled: Boolean,
+  onNext: () -> Unit,
 ) {
-  BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-    val minHeight = maxHeight
-    Column(
-      Modifier
-        .widthIn(max = 560.dp)
-        .fillMaxWidth()
-        .verticalScroll(rememberScrollState(), reverseScrolling = true)
-        .heightIn(min = minHeight)
-        .padding(horizontal = 24.dp, vertical = 16.dp),
-      verticalArrangement = Arrangement.Bottom,
-    ) {
-      Icon(painterResource(icon), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-      Text(
-        title,
-        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Normal),
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-      )
-      if (subtitle != null) {
-        Text(
-          subtitle,
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
+  val scheme = MaterialTheme.colorScheme
+  Column(Modifier.fillMaxWidth().background(scheme.surface).shadow(8.dp).background(scheme.surface).windowInsetsPadding(WindowInsets.navigationBars)) {
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Box(Modifier.weight(1f), Alignment.CenterStart) {
+        if (back != null) TextButton(onClick = back, enabled = backEnabled) { Text("Back") }
       }
-      Spacer(Modifier.height(24.dp))
-      Column(verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { i ->
+          Box(
+            Modifier
+              .size(8.dp)
+              .clip(CircleShape)
+              .background(if (i == index) scheme.primary else scheme.onSurface.copy(alpha = 0.26f)),
+          )
+        }
+      }
+      Box(Modifier.weight(1f), Alignment.CenterEnd) {
+        TextButton(onClick = onNext, enabled = nextEnabled) { Text(nextLabel) }
+      }
     }
   }
+}
+
+@Composable
+private fun SetupPage(content: @Composable ColumnScope.() -> Unit) {
+  Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 16.dp),
+    content = content,
+  )
 }
 
 @Composable
 private fun WelcomePage() {
-  Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), verticalArrangement = Arrangement.Bottom) {
-    Text(
-      "Welcome to\nNil Player",
-      style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.Normal),
-      modifier = Modifier.padding(bottom = 32.dp),
-    )
-    WelcomeLine(R.drawable.ic_play, "Plays almost anything")
-    WelcomeLine(R.drawable.ic_lock, "Free, no ads, no accounts")
-    Spacer(Modifier.height(16.dp))
-  }
-}
-
-@Composable
-private fun WelcomeLine(@DrawableRes icon: Int, text: String) {
-  Row(
-    Modifier.fillMaxWidth().padding(vertical = 14.dp),
-    horizontalArrangement = Arrangement.spacedBy(24.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.primary)
-    Text(text, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Normal))
-  }
-}
-
-@Composable
-private fun WizardRow(
-  @DrawableRes icon: Int,
-  title: String,
-  summary: String?,
-  index: Int,
-  count: Int,
-  onClick: (() -> Unit)?,
-  trailing: @Composable () -> Unit = {
-    Icon(painterResource(R.drawable.ic_forward), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-  },
-) {
-  GroupedItem(index, count, Modifier.fillMaxWidth(), onClick = onClick) {
-    Row(
-      Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-      horizontalArrangement = Arrangement.spacedBy(16.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(painterResource(icon), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-      Column(Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        if (summary != null) {
-          Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-      }
-      trailing()
+  SetupPage {
+    Spacer(Modifier.height(8.dp))
+    M1Section(null) {
+      M1ListItem("Plays almost anything")
+      M1Divider()
+      M1ListItem("Free, no ads, no accounts")
     }
   }
 }
 
 @Composable
 private fun PolicyPage(accepted: Boolean, onAccepted: (Boolean) -> Unit, onOpen: (InfoPage) -> Unit) {
-  WizardPage(R.drawable.ic_lock, "Before you start", "Only add content you have the right to watch.") {
+  SetupPage {
     val pages = listOf(
-      Triple(R.drawable.ic_info, "Usage policy", InfoPage.DISCLAIMER),
-      Triple(R.drawable.ic_lock, "Privacy policy", InfoPage.PRIVACY),
-      Triple(R.drawable.ic_list, "Licence and libraries", InfoPage.LIBRARIES),
+      "Usage policy" to InfoPage.DISCLAIMER,
+      "Privacy policy" to InfoPage.PRIVACY,
+      "Licence and libraries" to InfoPage.LIBRARIES,
     )
-    pages.forEachIndexed { i, (icon, title, page) -> WizardRow(icon, title, null, i, pages.size, { onOpen(page) }) }
-    Spacer(Modifier.height(14.dp))
-    Surface(
-      shape = MaterialTheme.shapes.extraLarge,
-      color = if (accepted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
+    M1Subheader("Read")
+    M1Section(null) {
+      pages.forEachIndexed { i, (title, page) ->
+        if (i > 0) M1Divider()
+        M1ListItem(title, onClick = { onOpen(page) })
+      }
+    }
+    Spacer(Modifier.height(16.dp))
+    M1Section(null) {
       Row(
         Modifier
           .fillMaxWidth()
           .toggleable(value = accepted, role = Role.Checkbox, onValueChange = onAccepted)
-          .padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+          .heightIn(min = 56.dp)
+          .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Checkbox(checked = accepted, onCheckedChange = null)
@@ -357,42 +334,47 @@ private fun RestorePage(restoring: Boolean, message: String?, onFile: () -> Unit
   val context = LocalContext.current.applicationContext
   val scope = rememberCoroutineScope()
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
-  WizardPage(R.drawable.ic_paste, "Bring your providers", "Restore a backup file, or skip.") {
-    WizardRow(R.drawable.ic_paste, "Restore from backup", "Choose a file", 0, 1, if (restoring) null else onFile)
+  SetupPage {
     if (restoring) {
       val state by Backup.state.collectAsStateWithLifecycle()
       val running = state as? RestoreState.Running
-      val target = if (running != null && running.total > 0) running.done / running.total.toFloat() else 0f
+      val determinate = running != null && running.total > 0
+      val target = if (running != null && determinate) running.done / running.total.toFloat() else 0f
       val progress by animateFloatAsState(target, tween(400), label = "restore progress")
-      Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-          if (running != null && running.total > 0) "Restoring ${running.done} of ${running.total}" else "Reading backup",
-          style = MaterialTheme.typography.bodyLarge,
-        )
-        if (running != null && running.total > 0) {
-          LinearWavyProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-        } else {
-          LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+      M1Section(null) {
+        Row(
+          Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            if (running != null && determinate) "Restoring providers" else "Reading backup",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+          )
+          if (running != null && determinate) {
+            Text("${running.done} / ${running.total}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+        if (determinate) LinearProgressIndicator(progress = { progress }) else LinearProgressIndicator()
+      }
+    } else {
+      M1Section(null) {
+        M1ListItem("Restore from backup", summary = "Choose a file", onClick = onFile)
+        if (message != null) {
+          M1Divider()
+          M1ListItem(message)
         }
       }
-    } else if (message != null) {
-      Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.padding(top = 14.dp),
-      ) {
-        Text(message, Modifier.fillMaxWidth().padding(20.dp), style = MaterialTheme.typography.titleMedium)
+      if (message != null) {
+        Spacer(Modifier.height(16.dp))
+        M1Section(null) {
+          M1SwitchItem(
+            "Hide add button", hideAdd,
+            { scope.launch { context.setHideHomeAddProvider(it) } },
+            summary = "Use launcher shortcut instead",
+          )
+        }
       }
-      Spacer(Modifier.height(14.dp))
-      WizardRow(
-        R.drawable.ic_add,
-        "Hide add button",
-        "Use launcher shortcut instead",
-        0,
-        1,
-        { scope.launch { context.setHideHomeAddProvider(!hideAdd) } },
-        trailing = { Switch(checked = hideAdd, onCheckedChange = null) },
-      )
     }
   }
 }
@@ -404,36 +386,17 @@ private fun LookPage() {
   val theme by remember { context.themeMode() }.collectAsStateWithLifecycle(ThemeMode.SYSTEM)
   val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.BLUE)
   val amoled by remember { context.amoledBlack() }.collectAsStateWithLifecycle(false)
-  WizardPage(R.drawable.ic_brightness, "Pick a look", null) {
-    GroupedItem(0, 3, Modifier.fillMaxWidth()) {
-      Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Theme", style = MaterialTheme.typography.bodyLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-          ThemeMode.entries.forEachIndexed { i, mode ->
-            SegmentedButton(
-              selected = mode == theme,
-              onClick = { scope.launch { context.setThemeMode(mode) } },
-              shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
-            ) { Text(mode.label) }
-          }
-        }
+  SetupPage {
+    M1Section("Theme") {
+      ThemeMode.entries.forEach { mode ->
+        M1RadioItem(mode.label, mode == theme) { scope.launch { context.setThemeMode(mode) } }
       }
     }
-    GroupedItem(1, 3, Modifier.fillMaxWidth()) {
-      AccentPicker(accent) { scope.launch { context.setAccentScheme(it) } }
-    }
-    GroupedItem(2, 3, Modifier.fillMaxWidth()) {
-      Row(
-        Modifier
-          .fillMaxWidth()
-          .toggleable(value = amoled, role = Role.Switch) { scope.launch { context.setAmoledBlack(it) } }
-          .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Text("Pure black", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = amoled, onCheckedChange = null)
-      }
+    Spacer(Modifier.height(8.dp))
+    M1Section("Colour") { OobeAccents(accent) { scope.launch { context.setAccentScheme(it) } } }
+    Spacer(Modifier.height(16.dp))
+    M1Section(null) {
+      M1SwitchItem("Pure black", amoled, { scope.launch { context.setAmoledBlack(it) } }, summary = "For dark theme")
     }
   }
 }
@@ -452,12 +415,15 @@ private fun AllowPage() {
   val unrestricted = remember(recheck) { batteryUnrestricted(context) }
   val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { recheck++ }
 
-  WizardPage(R.drawable.ic_refresh, "Stay up to date", "Optional. Keeps playlists fresh in the background.") {
-    WizardRow(R.drawable.ic_info, "Notifications", "Playback controls and update alerts", 0, 2, null) {
-      AllowAction(notifications) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
-    }
-    WizardRow(R.drawable.ic_refresh, "No battery limits", "Lets updates run while asleep", 1, 2, null) {
-      AllowAction(unrestricted) { requestBatteryUnrestricted(context) }
+  SetupPage {
+    M1Section(null) {
+      M1ListItem("Notifications", summary = "Playback controls and update alerts") {
+        AllowAction(notifications) { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) }
+      }
+      M1Divider()
+      M1ListItem("No battery limits", summary = "Lets updates run while asleep") {
+        AllowAction(unrestricted) { requestBatteryUnrestricted(context) }
+      }
     }
   }
 }
@@ -465,8 +431,35 @@ private fun AllowPage() {
 @Composable
 private fun AllowAction(granted: Boolean, onAllow: () -> Unit) {
   if (granted) {
-    Icon(painterResource(R.drawable.ic_check), "Allowed", tint = MaterialTheme.colorScheme.primary)
+    Text("Allowed", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
   } else {
-    FilledTonalButton(onClick = onAllow) { Text("Allow") }
+    TextButton(onClick = onAllow) { Text("Allow") }
+  }
+}
+
+@Composable
+private fun OobeAccents(selected: AccentScheme, onSelect: (AccentScheme) -> Unit) {
+  val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+  Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+    AccentScheme.entries.chunked(4).forEach { line ->
+      Row(Modifier.fillMaxWidth()) {
+        line.forEach { option ->
+          val on = option == selected
+          val swatch = remember(option, dark) { np.com.sunilpr.nil.ui.theme.colorSchemeFor(option, dark).primaryContainer }
+          Column(
+            Modifier.weight(1f).selectable(selected = on, role = Role.RadioButton) { onSelect(option) }.padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            Box(
+              Modifier.size(40.dp).clip(CircleShape).background(swatch)
+                .then(if (on) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier),
+            )
+            Text(option.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+          }
+        }
+        repeat(4 - line.size) { Spacer(Modifier.weight(1f)) }
+      }
+    }
   }
 }

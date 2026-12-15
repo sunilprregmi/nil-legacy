@@ -74,20 +74,20 @@ internal fun ChannelItem(
   val detail = listOfNotNull(group?.takeIf { it.isNotBlank() }, provider?.name).joinToString(" · ")
   Box {
     if (grid) {
-      Column(
-        Modifier
-          .fillMaxWidth()
-          .clip(MaterialTheme.shapes.large)
-          .alpha(if (missing) 0.6f else 1f)
-          .combinedClickable(onClick = onClick, onLongClickLabel = action, onLongClick = { menu = true })
-          .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+      Surface(
+        shape = RowShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth().alpha(if (missing) 0.6f else 1f),
       ) {
-        ChannelLogo(name, logoUrl, favourite, provider, 28.dp, Modifier.fillMaxWidth().aspectRatio(1f))
-        ScrollingText(name, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        if (detail.isNotEmpty()) Detail(detail, TextAlign.Center)
-        if (showUrl) UrlLine(streamUrl.orEmpty(), TextAlign.Center)
+        Column(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClickLabel = action, onLongClick = { menu = true })) {
+          ChannelLogo(name, logoUrl, favourite, provider, 28.dp, Modifier.fillMaxWidth().aspectRatio(1.5f), shape = androidx.compose.ui.graphics.RectangleShape)
+          Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            ScrollingText(name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth())
+            if (detail.isNotEmpty()) Detail(detail, TextAlign.Start)
+            if (showUrl) UrlLine(streamUrl.orEmpty(), TextAlign.Start)
+          }
+        }
       }
     } else {
       val card: @Composable () -> Unit = {

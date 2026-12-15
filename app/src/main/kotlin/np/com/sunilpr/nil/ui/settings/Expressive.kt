@@ -74,7 +74,7 @@ fun HeroBadge(@DrawableRes icon: Int, shape: Shape, modifier: Modifier = Modifie
  * at the 72dp text keyline, the way Material 1 lists are drawn.
  */
 @Composable
-fun GroupedColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun GroupedColumn(modifier: Modifier = Modifier, elevated: Boolean = true, content: @Composable () -> Unit) {
   val sheet = MaterialTheme.colorScheme.surface
   val divider = M1.colors.divider
   var rects by remember { mutableStateOf(emptyList<Rect>()) }
@@ -82,7 +82,7 @@ fun GroupedColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit
     content = content,
     modifier = modifier
       .fillMaxWidth()
-      .shadow(2.dp)
+      .then(if (elevated) Modifier.shadow(2.dp) else Modifier)
       .drawBehind {
         drawRect(sheet, Offset.Zero, size)
         val inset = 72.dp.toPx()

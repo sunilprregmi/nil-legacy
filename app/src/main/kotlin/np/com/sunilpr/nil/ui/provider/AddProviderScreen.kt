@@ -62,6 +62,14 @@ import np.com.sunilpr.nil.data.ProxyType
 import np.com.sunilpr.nil.data.SourceType
 import np.com.sunilpr.nil.data.UpdateWorker
 import np.com.sunilpr.nil.data.UserAgentMode
+import np.com.sunilpr.nil.ui.theme.M1
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 
 private val UPDATE_PRESETS = listOf(
   0 to "Off", 30 to "30 min", 60 to "1 hr", 180 to "3 hr", 360 to "6 hr", 720 to "12 hr", 1440 to "24 hr",
@@ -147,116 +155,118 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
   val errors = if (source.isNotEmpty() && source == originalSource) checked.copy(source = null) else checked
   LaunchedEffect(submitted) { if (submitted && errors.proxy != null) more = true }
 
+  val save: () -> Unit = {
+    submitted = true
+    if (errors.isValid) {
+      val value = when (logoType) {
+        LogoType.DEFAULT -> null
+        LogoType.BUILTIN -> builtIn
+        LogoType.URL -> logoUrl.trim().ifEmpty { null }
+      }
+      viewModel.save(
+        Provider(
+          id = providerId,
+          name = name.trim(),
+          sourceType = type,
+          source = source,
+          logoType = if (value == null) LogoType.DEFAULT else logoType,
+          logoValue = value,
+          updateMinutes = updateMinutes,
+          userAgentMode = if (agentMode == UserAgentMode.CUSTOM && agentText.isBlank()) UserAgentMode.SOURCE else agentMode,
+          userAgent = agentText.trim().ifEmpty { null }.takeIf { agentMode == UserAgentMode.CUSTOM },
+          proxyType = proxyType,
+          proxyHost = proxyHost.trim().ifEmpty { null }.takeIf { proxyType != ProxyType.NONE },
+          proxyPort = if (proxyType == ProxyType.NONE) 0 else proxyPort.toIntOrNull() ?: 0,
+          proxyUser = proxyUser.trim().ifEmpty { null }.takeIf { proxyType != ProxyType.NONE },
+          proxyPass = proxyPass.ifEmpty { null }.takeIf { proxyType != ProxyType.NONE && proxyUser.isNotBlank() },
+        )
+      )
+    }
+  }
+
   Scaffold(
     topBar = {
-      np.com.sunilpr.nil.ui.m1.M1Toolbar(
+      M1Toolbar(
         title = { Text(if (providerId == 0L) "Add provider" else "Edit provider") },
         navigationIcon = {
-          IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Back") }
+          IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_close), "Close") }
+        },
+        actions = {
+          TextButton(
+            onClick = save,
+            enabled = loaded && !saving,
+            colors = ButtonDefaults.textButtonColors(
+              contentColor = M1.colors.onToolbar,
+              disabledContentColor = M1.colors.onToolbar.copy(alpha = 0.5f),
+            ),
+          ) { Text(if (saving) "Importing" else "Save") }
+          Spacer(Modifier.width(4.dp))
         },
       )
     },
-    bottomBar = {
-      Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(
-          Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          (state as? SaveState.Error)?.let { Text(it.message, color = MaterialTheme.colorScheme.error) }
-          Button(
-            onClick = {
-              submitted = true
-              if (errors.isValid) {
-                val value = when (logoType) {
-                  LogoType.DEFAULT -> null
-                  LogoType.BUILTIN -> builtIn
-                  LogoType.URL -> logoUrl.trim().ifEmpty { null }
-                }
-                viewModel.save(
-                  Provider(
-                    id = providerId,
-                    name = name.trim(),
-                    sourceType = type,
-                    source = source,
-                    logoType = if (value == null) LogoType.DEFAULT else logoType,
-                    logoValue = value,
-                    updateMinutes = updateMinutes,
-                    userAgentMode = if (agentMode == UserAgentMode.CUSTOM && agentText.isBlank()) UserAgentMode.SOURCE else agentMode,
-                    userAgent = agentText.trim().ifEmpty { null }.takeIf { agentMode == UserAgentMode.CUSTOM },
-                    proxyType = proxyType,
-                    proxyHost = proxyHost.trim().ifEmpty { null }.takeIf { proxyType != ProxyType.NONE },
-                    proxyPort = if (proxyType == ProxyType.NONE) 0 else proxyPort.toIntOrNull() ?: 0,
-                    proxyUser = proxyUser.trim().ifEmpty { null }.takeIf { proxyType != ProxyType.NONE },
-                    proxyPass = proxyPass.ifEmpty { null }.takeIf { proxyType != ProxyType.NONE && proxyUser.isNotBlank() },
-                  )
-                )
-              }
-            },
-            enabled = loaded && !saving,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-          ) {
-            if (saving) {
-              LoadingIndicator(Modifier.size(24.dp))
-              Spacer(Modifier.width(12.dp))
-            }
-            Text(if (saving) "Importing…" else "Save")
-          }
-        }
-      }
-    },
   ) { padding ->
     Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
+      if (saving) LinearProgressIndicator()
       Column(
-        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-            val nameError = errors.name.takeIf { submitted }
-            OutlinedTextField(
-              value = name,
-              onValueChange = { name = it },
-              label = { Text("Name") },
-              singleLine = true,
-              isError = nameError != null,
-              supportingText = nameError?.let { { Text(it) } },
-              modifier = Modifier.fillMaxWidth(),
-            )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-              listOf(SourceType.URL to "URL", SourceType.FILE to "File").forEachIndexed { i, (value, label) ->
-                SegmentedButton(
-                  selected = type == value,
-                  onClick = { type = value },
-                  shape = SegmentedButtonDefaults.itemShape(i, 2),
-                ) { Text(label) }
-              }
+        (state as? SaveState.Error)?.let {
+          M1Section(null) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+              Icon(painterResource(R.drawable.ic_info), null, tint = MaterialTheme.colorScheme.error)
+              Text(it.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
-            val sourceError = errors.source.takeIf { submitted }
-            if (type == SourceType.URL) {
-              OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text("Playlist link") },
-                singleLine = true,
-                trailingIcon = {
-                  IconButton(onClick = {
-                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
-                    val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-                    if (!text.isNullOrBlank()) url = text.trim()
-                  }) { Icon(painterResource(R.drawable.ic_paste), "Paste") }
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                isError = sourceError != null,
-                supportingText = sourceError?.let { { Text(it) } },
-                modifier = Modifier.fillMaxWidth(),
-              )
-            } else {
-              FilledTonalButton(
-                onClick = { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); picker.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-              ) { Text(fileName.ifEmpty { "Choose file" }) }
-              sourceError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
+          }
+        }
 
-          SectionTitle("Logo")
+        M1Section("Source") {
+          val nameError = errors.name.takeIf { submitted }
+          OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Name") },
+            singleLine = true,
+            isError = nameError != null,
+            supportingText = nameError?.let { { Text(it) } },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+          )
+          Row(Modifier.fillMaxWidth()) {
+            listOf(SourceType.URL to "Link", SourceType.FILE to "File").forEach { (value, label) ->
+              M1Tab(selected = type == value, onClick = { type = value }, modifier = Modifier.weight(1f)) { Text(label) }
+            }
+          }
+          M1Divider()
+          val sourceError = errors.source.takeIf { submitted }
+          if (type == SourceType.URL) {
+            OutlinedTextField(
+              value = url,
+              onValueChange = { url = it },
+              label = { Text("Playlist link") },
+              singleLine = true,
+              trailingIcon = {
+                IconButton(onClick = {
+                  val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                  val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                  if (!text.isNullOrBlank()) url = text.trim()
+                }) { Icon(painterResource(R.drawable.ic_paste), "Paste") }
+              },
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+              isError = sourceError != null,
+              supportingText = sourceError?.let { { Text(it) } },
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+          } else {
+            M1ListItem(
+              title = fileName.ifEmpty { "Choose file" },
+              summary = sourceError ?: "Playlist file on this device",
+              icon = R.drawable.ic_doc,
+              onClick = { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); picker.launch(arrayOf("*/*")) },
+            )
+          }
+        }
+
+        M1Section("Logo") {
           LogoPicker(
             type = logoType,
             builtIn = builtIn,
@@ -266,93 +276,69 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
             onUrl = { logoUrl = it },
             seed = providerId,
           )
+        }
 
-          TextButton(onClick = { more = !more }) { Text(if (more) "Less" else "More") }
+        M1Section("Advanced") {
+          M1ListItem(
+            title = "Update, user agent and proxy",
+            onClick = { more = !more },
+          ) { DropdownArrow(Modifier.rotate(if (more) 180f else 0f)) }
           if (more) {
-          SectionTitle("Update")
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UPDATE_PRESETS.forEach { (minutes, label) ->
-              FilterChip(
-                selected = !customUpdate && updateMinutes == minutes,
-                onClick = {
-                  customUpdate = false
-                  updateMinutes = minutes
-                },
-                label = { Text(label) },
-              )
+            M1Divider()
+            UpdateItem(updateMinutes, customUpdate, customText) { minutes, custom, text ->
+              updateMinutes = minutes
+              customUpdate = custom
+              customText = text
             }
-            FilterChip(
-              selected = customUpdate,
-              onClick = {
-                customUpdate = true
-                updateMinutes = customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0
-              },
-              label = { Text("Custom") },
-            )
-          }
-          if (customUpdate) {
-            OutlinedTextField(
-              value = customText,
-              onValueChange = { text ->
-                customText = text.filter { it.isDigit() }.take(6)
-                updateMinutes = customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0
-              },
-              label = { Text("Minutes") },
-              supportingText = { Text("Min ${UpdateWorker.MIN_MINUTES}") },
-              singleLine = true,
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
-
-            UserAgentPicker(agentMode, agentText, { agentMode = it }, { agentText = it })
-          SectionTitle("Proxy")
-          SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ProxyType.entries.forEachIndexed { i, value ->
-              SegmentedButton(
-                selected = proxyType == value,
-                onClick = { proxyType = value },
-                shape = SegmentedButtonDefaults.itemShape(i, ProxyType.entries.size),
-              ) { Text(value.label, maxLines = 1) }
+            M1Divider()
+            UserAgentItem(agentMode, agentText, { agentMode = it }, { agentText = it })
+            M1Divider()
+            ChoiceItem(
+              title = "Proxy",
+              options = ProxyType.entries,
+              selected = proxyType,
+              label = { it.label },
+            ) { proxyType = it }
+            if (proxyType != ProxyType.NONE) {
+              val proxyError = errors.proxy.takeIf { submitted }
+              Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                OutlinedTextField(
+                  value = proxyHost,
+                  onValueChange = { proxyHost = it.trim() },
+                  label = { Text("Address") },
+                  singleLine = true,
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                  isError = proxyError != null,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                  value = proxyPort,
+                  onValueChange = { proxyPort = it.filter(Char::isDigit).take(5) },
+                  label = { Text("Port") },
+                  singleLine = true,
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                  isError = proxyError != null,
+                  supportingText = proxyError?.let { { Text(it) } },
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                  value = proxyUser,
+                  onValueChange = { proxyUser = it.replace("\n", "") },
+                  label = { Text("Username") },
+                  singleLine = true,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                  value = proxyPass,
+                  onValueChange = { proxyPass = it.replace("\n", "") },
+                  label = { Text("Password") },
+                  singleLine = true,
+                  visualTransformation = PasswordVisualTransformation(),
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
             }
-          }
-          if (proxyType != ProxyType.NONE) {
-            val proxyError = errors.proxy.takeIf { submitted }
-            OutlinedTextField(
-              value = proxyHost,
-              onValueChange = { proxyHost = it.trim() },
-              label = { Text("Address") },
-              singleLine = true,
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-              isError = proxyError != null,
-              modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-              value = proxyPort,
-              onValueChange = { proxyPort = it.filter(Char::isDigit).take(5) },
-              label = { Text("Port") },
-              singleLine = true,
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-              isError = proxyError != null,
-              supportingText = proxyError?.let { { Text(it) } },
-              modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-              value = proxyUser,
-              onValueChange = { proxyUser = it.replace("\n", "") },
-              label = { Text("Username") },
-              singleLine = true,
-              modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-              value = proxyPass,
-              onValueChange = { proxyPass = it.replace("\n", "") },
-              label = { Text("Password") },
-              singleLine = true,
-              visualTransformation = PasswordVisualTransformation(),
-              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-              modifier = Modifier.fillMaxWidth(),
-            )
           }
         }
       }
@@ -361,35 +347,112 @@ fun AddProviderScreen(providerId: Long, onBack: () -> Unit, prefill: np.com.suni
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-  Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+private fun <T> ChoiceItem(
+  title: String,
+  options: List<T>,
+  selected: T,
+  label: (T) -> String,
+  onSelect: (T) -> Unit,
+) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  M1ListItem(title, summary = label(selected), onClick = { open = true })
+  if (open) {
+    AlertDialog(
+      onDismissRequest = { open = false },
+      title = { Text(title) },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          options.forEach { option ->
+            M1RadioItem(label(option), option == selected) { onSelect(option); open = false }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+    )
+  }
 }
 
 @Composable
-private fun UserAgentPicker(
+private fun UpdateItem(
+  minutes: Int,
+  custom: Boolean,
+  customText: String,
+  onChange: (minutes: Int, custom: Boolean, text: String) -> Unit,
+) {
+  var open by rememberSaveable { mutableStateOf(false) }
+  val summary = when {
+    custom -> if (minutes > 0) "Every $minutes min" else "Custom"
+    else -> UPDATE_PRESETS.firstOrNull { it.first == minutes }?.second ?: "$minutes min"
+  }
+  M1ListItem("Auto update", summary = summary, onClick = { open = true })
+  if (open) {
+    AlertDialog(
+      onDismissRequest = { open = false },
+      title = { Text("Auto update") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          UPDATE_PRESETS.forEach { (value, label) ->
+            M1RadioItem(label, !custom && minutes == value) { onChange(value, false, customText); open = false }
+          }
+          M1RadioItem("Custom", custom) {
+            onChange(customText.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0, true, customText)
+          }
+          if (custom) {
+            OutlinedTextField(
+              value = customText,
+              onValueChange = { text ->
+                val digits = text.filter { it.isDigit() }.take(6)
+                onChange(digits.toIntOrNull()?.coerceAtLeast(UpdateWorker.MIN_MINUTES) ?: 0, true, digits)
+              },
+              label = { Text("Minutes") },
+              supportingText = { Text("Min ${UpdateWorker.MIN_MINUTES}") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { open = false }) { Text(if (custom) "OK" else "Cancel") } },
+    )
+  }
+}
+
+@Composable
+private fun UserAgentItem(
   mode: UserAgentMode,
   text: String,
   onMode: (UserAgentMode) -> Unit,
   onText: (String) -> Unit,
 ) {
-  Text("User agent", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+  var open by rememberSaveable { mutableStateOf(false) }
   val options = listOf(UserAgentMode.SOURCE to "Auto", UserAgentMode.DEFAULT to "Default", UserAgentMode.CUSTOM to "Custom")
-  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    options.forEachIndexed { i, (value, label) ->
-      SegmentedButton(
-        selected = mode == value,
-        onClick = { onMode(value) },
-        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-      ) { Text(label, maxLines = 1) }
-    }
-  }
-  if (mode == UserAgentMode.CUSTOM) {
-    OutlinedTextField(
-      value = text,
-      onValueChange = { onText(it.replace("\n", " ")) },
-      label = { Text("Custom user agent") },
-      singleLine = true,
-      modifier = Modifier.fillMaxWidth(),
+  val summary = if (mode == UserAgentMode.CUSTOM && text.isNotBlank()) text else options.first { it.first == mode }.second
+  M1ListItem("User agent", summary = summary, onClick = { open = true })
+  if (open) {
+    AlertDialog(
+      onDismissRequest = { open = false },
+      title = { Text("User agent") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          options.forEach { (value, label) ->
+            M1RadioItem(label, mode == value) {
+              onMode(value)
+              if (value != UserAgentMode.CUSTOM) open = false
+            }
+          }
+          if (mode == UserAgentMode.CUSTOM) {
+            OutlinedTextField(
+              value = text,
+              onValueChange = { onText(it.replace("\n", " ")) },
+              label = { Text("Custom user agent") },
+              singleLine = true,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { open = false }) { Text(if (mode == UserAgentMode.CUSTOM) "OK" else "Cancel") } },
     )
   }
 }
@@ -404,7 +467,11 @@ private fun LogoPicker(
   onUrl: (String) -> Unit,
   seed: Long = 0L,
 ) {
-  Box(Modifier.fillMaxWidth(), Alignment.Center) {
+  Row(
+    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
     ProviderLogo(
       type,
       when (type) {
@@ -412,37 +479,63 @@ private fun LogoPicker(
         LogoType.BUILTIN -> builtIn
         LogoType.URL -> url.trim()
       },
-      size = 96.dp,
+      size = 56.dp,
       seed = seed,
     )
+    Text(
+      when (type) {
+        LogoType.DEFAULT -> "Picked for you"
+        LogoType.BUILTIN -> "Built-in icon"
+        LogoType.URL -> "Image from a link"
+      },
+      style = MaterialTheme.typography.bodyLarge,
+    )
   }
-  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-    val options = listOf(LogoType.DEFAULT to "Auto", LogoType.BUILTIN to "Icon", LogoType.URL to "Image")
-    options.forEachIndexed { i, (value, label) ->
-      SegmentedButton(
-        selected = type == value,
-        onClick = { onType(value) },
-        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-      ) { Text(label) }
+  Row(Modifier.fillMaxWidth()) {
+    listOf(LogoType.DEFAULT to "Auto", LogoType.BUILTIN to "Icon", LogoType.URL to "Image").forEach { (value, label) ->
+      M1Tab(selected = type == value, onClick = { onType(value) }, modifier = Modifier.weight(1f)) { Text(label) }
     }
   }
   when (type) {
     LogoType.DEFAULT -> Unit
-    LogoType.BUILTIN -> FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      builtInLogos.forEach { (key, icon) ->
-        FilledIconToggleButton(checked = key == builtIn, onCheckedChange = { onBuiltIn(key) }) {
-          Icon(painterResource(icon), key)
+    LogoType.BUILTIN -> {
+      M1Divider()
+      Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+       builtInLogos.entries.chunked(5).forEach { line ->
+        Row(Modifier.fillMaxWidth()) {
+        line.forEach { (key, icon) ->
+          val on = key == builtIn
+          Box(Modifier.weight(1f).height(48.dp), Alignment.Center) {
+            Box(
+              Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(if (on) MaterialTheme.colorScheme.secondary else Color.Transparent)
+                .selectable(selected = on, role = Role.RadioButton) { onBuiltIn(key) },
+              Alignment.Center,
+            ) {
+              Icon(
+                painterResource(icon), key, Modifier.size(24.dp),
+                tint = if (on) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
         }
+        }
+       }
       }
     }
-    LogoType.URL -> OutlinedTextField(
-      value = url,
-      onValueChange = onUrl,
-      label = { Text("Image link") },
-      singleLine = true,
-      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-      modifier = Modifier.fillMaxWidth(),
-    )
+    LogoType.URL -> {
+      M1Divider()
+      OutlinedTextField(
+        value = url,
+        onValueChange = onUrl,
+        label = { Text("Image link") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+      )
+    }
   }
 }
 

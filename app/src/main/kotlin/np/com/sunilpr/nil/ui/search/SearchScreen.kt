@@ -18,6 +18,9 @@ import np.com.sunilpr.nil.ui.m1.Text
 
 import android.app.Application
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -44,7 +47,7 @@ import np.com.sunilpr.nil.R
 import np.com.sunilpr.nil.data.channelGrid
 import np.com.sunilpr.nil.data.setChannelGrid
 import np.com.sunilpr.nil.ui.ReachableTopBar
-import np.com.sunilpr.nil.ui.SearchField
+import np.com.sunilpr.nil.ui.ToolbarSearchBar
 import np.com.sunilpr.nil.ui.channels.ChannelItem
 import np.com.sunilpr.nil.ui.channels.ChannelStrip
 import np.com.sunilpr.nil.ui.channels.SectionTitle
@@ -82,7 +85,9 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
     if (selected != null && providerList.none { it.id == selected }) viewModel.setProvider(null)
   }
 
-  BackHandler(enabled = query.isNotEmpty()) {
+  var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
+  BackHandler(enabled = searching) {
+    searching = false
     viewModel.setQuery("")
     focus.clearFocus()
   }
@@ -90,17 +95,27 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
     modifier = Modifier.reachableScroll(scroll),
-    topBar = { ReachableTopBar("Search", scroll, large = false) },
+    topBar = {
+      Crossfade(targetState = searching, animationSpec = tween(150), label = "search") { active ->
+        if (active) {
+          ToolbarSearchBar(
+            value = query,
+            onValueChange = viewModel::setQuery,
+            placeholder = "Search all channels",
+            onClose = { searching = false; viewModel.setQuery("") },
+            onSearch = viewModel::commit,
+          )
+        } else {
+          ReachableTopBar(
+            "Search", scroll, large = false,
+            actions = { IconButton(onClick = { searching = true }) { Icon(painterResource(R.drawable.ic_search), "Search channels") } },
+          )
+        }
+      }
+    },
     bottomBar = bottomBar,
   ) { padding ->
     Column(Modifier.fillMaxSize().padding(padding)) {
-      SearchField(
-        value = query,
-        onValueChange = viewModel::setQuery,
-        placeholder = "Search all channels",
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        onSearch = { viewModel.commit(); focus.clearFocus() },
-      )
       if (query.isBlank()) {
         val nothing = recent.isEmpty() && watching.isEmpty() && favourites.isEmpty()
         if (nothing) {
@@ -128,9 +143,6 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
                       AssistChip(
                         onClick = { viewModel.setQuery(term) },
                         label = { Text(term) },
-                        leadingIcon = {
-                          Icon(painterResource(R.drawable.ic_timer), null, Modifier.size(AssistChipDefaults.IconSize))
-                        },
                       )
                     }
                   }
@@ -156,27 +168,27 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
           }
         }
       } else {
-        LazyRow(
-          contentPadding = PaddingValues(horizontal = 16.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          item(key = "all") {
-            FilterChip(
-              selected = providerFilter == null,
-              onClick = { viewModel.setProvider(null) },
-              label = { Text("All") },
-            )
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+          LazyRow(contentPadding = PaddingValues(horizontal = 8.dp)) {
+            item(key = "all") {
+              M1Tab(
+                selected = providerFilter == null,
+                onClick = { viewModel.setProvider(null) },
+                label = { Text("All") },
+              )
+            }
+            items(providerList, key = { it.id }) { provider ->
+              M1Tab(
+                selected = providerFilter == provider.id,
+                onClick = { viewModel.setProvider(provider.id) },
+                label = { Text(provider.name) },
+                leadingIcon = {
+                  ProviderLogo(provider.logoType, provider.logoValue, size = FilterChipDefaults.IconSize, ambient = false, seed = provider.id)
+                },
+              )
+            }
           }
-          items(providerList, key = { it.id }) { provider ->
-            FilterChip(
-              selected = providerFilter == provider.id,
-              onClick = { viewModel.setProvider(provider.id) },
-              label = { Text(provider.name) },
-              leadingIcon = {
-                ProviderLogo(provider.logoType, provider.logoValue, size = FilterChipDefaults.IconSize, ambient = false, seed = provider.id)
-              },
-            )
-          }
+          M1Divider()
         }
         val list = results
         if (list == null) {
@@ -203,12 +215,12 @@ fun SearchScreen(onPlay: (Long) -> Unit, bottomBar: @Composable () -> Unit) {
             Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) { Text("No channels found") }
           } else {
             LazyVerticalGrid(
-              columns = GridCells.Fixed(if (grid) 3 else 1),
+              columns = GridCells.Fixed(if (grid) 2 else 1),
               state = state,
               modifier = Modifier.fillMaxSize(),
               contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
               horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 8.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               items(list, key = { it.id }) { channel ->
                 ChannelItem(

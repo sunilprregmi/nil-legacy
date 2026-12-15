@@ -27,6 +27,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -138,6 +139,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
   val decoder by remember { context.decoderMode() }.collectAsStateWithLifecycle(DecoderMode.HW)
   val playback by remember { context.playbackOptions() }.collectAsStateWithLifecycle(PlaybackOptions())
   val lists by remember { context.listOptions() }.collectAsStateWithLifecycle(ListOptions())
+  val snack = np.com.sunilpr.nil.ui.m1.LocalSnackbarHostState.current
   val exportBackup = rememberBackupFileExporter()
   val importBackup = rememberBackupFileImporter()
   val shareBackup = rememberBackupSharer()
@@ -145,7 +147,6 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
   val hideAdd by remember { context.hideHomeAddProvider() }.collectAsStateWithLifecycle(false)
   val immersive by remember { context.immersiveMode() }.collectAsStateWithLifecycle(false)
   val accent by remember { context.accentScheme() }.collectAsStateWithLifecycle(AccentScheme.BLUE)
-  val reachable by remember { context.reachableMode() }.collectAsStateWithLifecycle(DeviceCapabilities.isOneUi)
   val lock by remember { context.lockState() }.collectAsStateWithLifecycle(LockState())
   val lockOpen by ParentalLock.unlocked.collectAsStateWithLifecycle()
   var lockStep by rememberSaveable { mutableStateOf<LockStep?>(null) }
@@ -174,11 +175,12 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
       )
     },
   ) { padding ->
-    Column(
-      Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 24.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      CompositionLocalProvider(LocalBadge provides section.ordinal) {
+    Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 24.dp)) {
+     Column(Modifier.fillMaxWidth().shadow(2.dp).background(MaterialTheme.colorScheme.surface)) {
+      CompositionLocalProvider(
+        LocalBadge provides section.ordinal,
+        LocalGroupCounter provides remember { intArrayOf(0) }.also { it[0] = 0 },
+      ) {
       when (section) {
         SettingsSection.APPEARANCE -> {
           Group("Theme") {
@@ -205,13 +207,6 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
           }
           Group("Screen") {
             SwitchRow(R.drawable.ic_fullscreen, "Immersive mode", "Hide system bars", immersive) { scope.launch { context.setImmersiveMode(it) } }
-            SwitchRow(
-              R.drawable.ic_reach,
-              "Reachable layout",
-              if (DeviceCapabilities.isOneUi) "Large header"
-              else "Swipe down to pull the screen closer",
-              reachable,
-            ) { scope.launch { context.setReachableMode(it) } }
           }
         }
 
@@ -240,7 +235,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
               try {
                 context.startActivity(Intent(Settings.ACTION_CAPTIONING_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
               } catch (_: Exception) {
-                Toast.makeText(context, "Caption settings are not available", Toast.LENGTH_SHORT).show()
+                scope.launch { snack?.showSnackbar("Caption settings are not available") }
               }
             }
           }
@@ -316,7 +311,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
             ActionRow(R.drawable.ic_cache, "Clear app cache", "Images and temporary files") {
               scope.launch {
                 val freed = clearAppCache(context)
-                Toast.makeText(context, "Cache cleared (${formatBytes(freed)})", Toast.LENGTH_SHORT).show()
+                snack?.showSnackbar("Cache cleared (${formatBytes(freed)})")
               }
             }
             ActionRow(R.drawable.ic_delete, "Erase all data", "Playlists, favourites, settings and PIN") {
@@ -378,6 +373,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
         }
       }
       }
+     }
     }
   }
   when (lockStep) {
@@ -433,7 +429,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
           confirmErase = false
           val manager = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
           if (!manager.clearApplicationUserData()) {
-            Toast.makeText(context, "Could not erase data", Toast.LENGTH_SHORT).show()
+            scope.launch { snack?.showSnackbar("Could not erase data") }
           }
         }) { Text("Erase everything") }
       },
@@ -452,7 +448,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
             (context as NilApp).repository.clearRecents()
             context.clearRecentSearches()
             np.com.sunilpr.nil.player.ResumeStore.clearAll(context)
-            Toast.makeText(context, "History cleared", Toast.LENGTH_SHORT).show()
+            snack?.showSnackbar("History cleared")
           }
         }) { Text("Clear") }
       },
@@ -462,6 +458,7 @@ fun SettingsSectionScreen(name: String, onBack: () -> Unit, onInfo: (InfoPage) -
 }
 
 private val LocalBadge = compositionLocalOf { 0 }
+private val LocalGroupCounter = compositionLocalOf { intArrayOf(0) }
 
 @Composable
 private fun IconBadge(@DrawableRes icon: Int) {
@@ -471,16 +468,12 @@ private fun IconBadge(@DrawableRes icon: Int) {
 
 @Composable
 private fun Group(title: String?, content: @Composable () -> Unit) {
+  val first = LocalGroupCounter.current.let { it[0]++ == 0 }
   Column {
-    if (title != null) {
-      Text(
-        title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-      )
+    if (!first) {
+      Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(np.com.sunilpr.nil.ui.theme.M1.colors.divider))
     }
-    GroupedColumn(content = content)
+    GroupedColumn(elevated = false, content = content)
   }
 }
 
@@ -585,7 +578,7 @@ private fun <T> DialogRow(
         }
       },
       confirmButton = {
-        FilledTonalButton(onClick = { open = false }) { Text("Close") }
+        TextButton(onClick = { open = false }) { Text("Close") }
       },
     )
   }

@@ -57,7 +57,7 @@ Prefer device or software decoders, use tunnelled playback, play Dolby Vision pr
 | **No server access needed** | Connects directly to your stream URLs, with no middleman servers. |
 | **No subscriptions** | Every feature is unlocked, with no accounts or paywalls. |
 
-Pick an app icon in Look and feel: Material You, Main, White, Black, Calendar or Gallery.
+Pick an app icon in Look and feel: Main, White, Black, Calendar or Gallery.
 
 Adult channels are hidden by default and there is an optional parental lock. You can clear history, clear the cache, or erase all data from settings.
 

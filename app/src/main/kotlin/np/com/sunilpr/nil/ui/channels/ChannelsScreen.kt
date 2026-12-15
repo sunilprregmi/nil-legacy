@@ -27,6 +27,19 @@ import np.com.sunilpr.nil.ui.m1.TextButton
 import np.com.sunilpr.nil.ui.m1.Text
 
 import android.app.Application
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -70,7 +83,7 @@ import np.com.sunilpr.nil.ui.NewPinDialog
 import np.com.sunilpr.nil.ui.PinDialog
 import np.com.sunilpr.nil.ui.ReachableTopBar
 import np.com.sunilpr.nil.ui.ScrollingText
-import np.com.sunilpr.nil.ui.SearchField
+import np.com.sunilpr.nil.ui.ToolbarSearchBar
 import np.com.sunilpr.nil.ui.reachHandle
 import np.com.sunilpr.nil.ui.reachableScroll
 
@@ -136,10 +149,17 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
     if (hasRecents == false && filters.recentOnly) viewModel.setGroup(null)
   }
 
+  var searching by rememberSaveable { mutableStateOf(filters.search.isNotEmpty()) }
+  BackHandler(enabled = searching) { searching = false; viewModel.setSearch("") }
+
   val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
   Scaffold(
     modifier = Modifier.reachableScroll(scroll),
     topBar = {
+      Crossfade(targetState = searching, animationSpec = tween(150), label = "search") { active ->
+      if (active) {
+        ToolbarSearchBar(filters.search, viewModel::setSearch, "Search channels", onClose = { searching = false; viewModel.setSearch("") })
+      } else
       ReachableTopBar(
         scroll = scroll,
         large = false,
@@ -148,6 +168,7 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), "Back") }
         },
         actions = {
+          IconButton(onClick = { searching = true }) { Icon(painterResource(R.drawable.ic_search), "Search channels") }
           if (refreshing) {
             Box(Modifier.size(48.dp), Alignment.Center) { LoadingIndicator(Modifier.size(28.dp)) }
           } else {
@@ -204,23 +225,17 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           }
         },
       )
+      }
     },
     snackbarHost = { SnackbarHost(snackbar) },
   ) { padding ->
     Column(Modifier.fillMaxSize().padding(padding)) {
-      Column(Modifier.reachHandle(scroll)) {
-        SearchField(
-          value = filters.search,
-          onValueChange = viewModel::setSearch,
-          placeholder = "Search channels",
-          modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
+      Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
         LazyRow(
-          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          contentPadding = PaddingValues(horizontal = 8.dp),
         ) {
           item {
-            FilterChip(
+            M1Tab(
               selected = filters.group == null && !filters.favouritesOnly && !filters.recentOnly,
               onClick = { viewModel.setGroup(null) },
               label = { Text("All") },
@@ -228,25 +243,19 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
           }
           if (hasRecents == true) {
             item {
-              FilterChip(
+              M1Tab(
                 selected = filters.recentOnly,
                 onClick = viewModel::showRecent,
                 label = { Text("Recently Played") },
-                leadingIcon = {
-                  Icon(painterResource(R.drawable.ic_timer), null, Modifier.size(FilterChipDefaults.IconSize))
-                },
               )
             }
           }
           if (hasFavourites == true) {
             item {
-              FilterChip(
+              M1Tab(
                 selected = filters.favouritesOnly,
                 onClick = viewModel::showFavourites,
                 label = { Text("Favourites") },
-                leadingIcon = {
-                  Icon(painterResource(R.drawable.ic_star), null, Modifier.size(FilterChipDefaults.IconSize))
-                },
               )
             }
           }
@@ -269,7 +278,7 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
             )
           }
         }
-
+        M1Divider()
       }
 
       askPinFor?.let { target ->
@@ -319,12 +328,12 @@ fun ChannelsScreen(providerId: Long, onBack: () -> Unit, onPlay: (Long) -> Unit)
       Box(Modifier.fillMaxWidth().weight(1f)) {
         val empty = rows.itemCount == 0 && rows.loadState.refresh is LoadState.NotLoading
         LazyVerticalGrid(
-          columns = GridCells.Fixed(if (grid) 3 else 2),
+          columns = GridCells.Fixed(2),
           state = gridState,
           modifier = Modifier.fillMaxSize(),
           contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalArrangement = Arrangement.spacedBy(if (grid) 12.dp else 8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
           items(
             count = rows.itemCount,
@@ -410,7 +419,7 @@ private fun LongPressChip(
       }
     }
   }
-  FilterChip(
+  M1Tab(
     selected = selected,
     onClick = { if (consumed) consumed = false else onClick() },
     label = label,

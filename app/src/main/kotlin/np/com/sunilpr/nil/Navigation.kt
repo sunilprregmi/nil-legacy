@@ -82,8 +82,15 @@ import np.com.sunilpr.nil.ui.settings.InfoPage
 import np.com.sunilpr.nil.ui.settings.InfoPageScreen
 import np.com.sunilpr.nil.ui.settings.SettingsScreen
 import np.com.sunilpr.nil.ui.settings.SettingsSectionScreen
-import np.com.sunilpr.nil.ui.SwipeDownReach
-import np.com.sunilpr.nil.ui.reachableEnabled
+import np.com.sunilpr.nil.ui.m1.DrawerItem
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import np.com.sunilpr.nil.ui.m1.LocalSnackbarHostState
+import np.com.sunilpr.nil.ui.m1.SnackbarHost
+import np.com.sunilpr.nil.ui.m1.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
+import np.com.sunilpr.nil.ui.m1.NavDrawerHost
+import np.com.sunilpr.nil.ui.settings.appVersion
 import np.com.sunilpr.nil.player.DeviceCapabilities
 import np.com.sunilpr.nil.ui.stream.StreamScreen
 import np.com.sunilpr.nil.ui.stream.streamName
@@ -91,32 +98,31 @@ import np.com.sunilpr.nil.ui.stream.streamName
 private const val TabMeta = "nil.tab"
 private val TabEntry = mapOf<String, Any>(TabMeta to true)
 
+/** Material 1 surface entrance: the new page rises from the bottom edge over the page below, which stays put. */
 private fun sharedAxisX(forward: Boolean, distance: Int): ContentTransform =
   if (forward) {
-    val transform = (slideInVertically(tween(300, easing = FastOutSlowInEasing)) { distance } +
-      fadeIn(tween(300, easing = LinearOutSlowInEasing))) togetherWith
-      fadeOut(tween(300, easing = FastOutLinearInEasing))
+    val transform = slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it } togetherWith ExitTransition.None
     transform.targetContentZIndex = 1f
     transform
   } else {
-    val transform = fadeIn(tween(300, easing = LinearOutSlowInEasing)) togetherWith
-      (slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { distance } +
-        fadeOut(tween(300, easing = FastOutLinearInEasing)))
+    val transform = EnterTransition.None togetherWith
+      slideOutVertically(tween(250, easing = FastOutLinearInEasing)) { it }
     transform.targetContentZIndex = -1f
     transform
   }
 
 private fun predictiveBack(edge: Int, distance: Int): ContentTransform {
-  val transform = fadeIn(tween(300, easing = LinearOutSlowInEasing)) togetherWith
-    (scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.9f) +
-      fadeOut(tween(300, easing = FastOutLinearInEasing)))
+  val transform = EnterTransition.None togetherWith
+    (slideOutVertically(tween(250, easing = FastOutLinearInEasing)) { it / 3 } + fadeOut(tween(250)))
   transform.targetContentZIndex = -1f
   return transform
 }
 
-private fun fadeThrough(): ContentTransform =
-  fadeIn(tween(150, delayMillis = 75, easing = LinearOutSlowInEasing)) togetherWith
-    fadeOut(tween(75, easing = FastOutLinearInEasing))
+private fun fadeThrough(): ContentTransform {
+  val transform = fadeIn(tween(150, easing = LinearOutSlowInEasing)) togetherWith ExitTransition.None
+  transform.targetContentZIndex = 1f
+  return transform
+}
 
 @Composable
 fun MainNavigation(start: List<NavKey>) {
@@ -146,9 +152,24 @@ fun MainNavigation(start: List<NavKey>) {
     val current: NavKey? = top
     if (isTab && current != null) lastTab = current
   }
-  val reveal by animateFloatAsState(if (isTab) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "bar")
-  val swipeReach = reachableEnabled() && !DeviceCapabilities.isOneUi && top !is Player && top !is SamplePlayer
-  val navInset = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+  val drawerItems = remember {
+    listOf(
+      DrawerItem(Home, "Home", R.drawable.ic_home),
+      DrawerItem(SingleStream, "Stream", R.drawable.ic_stream),
+      DrawerItem(Search, "Search", R.drawable.ic_search),
+      DrawerItem(Samples, "Samples", R.drawable.ic_samples),
+    )
+  }
+
+  val drawerSecondary = remember {
+    listOf(
+      DrawerItem("report", "Report a problem", R.drawable.ic_edit),
+      DrawerItem("privacy", "Privacy policy", R.drawable.ic_lock),
+      DrawerItem("about", "About", R.drawable.ic_info),
+      DrawerItem(Settings, "Settings", R.drawable.ic_settings),
+    )
+  }
+  val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
   val incoming by Incoming.pending.collectAsState()
   LaunchedEffect(incoming) {
@@ -177,9 +198,27 @@ fun MainNavigation(start: List<NavKey>) {
     }
   }
 
-  Column(Modifier.fillMaxSize()) {
-  Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(PaddingValues(bottom = navInset * reveal))) {
-  SwipeDownReach(enabled = swipeReach, resetKey = top) {
+  val snackbar = remember { SnackbarHostState() }
+  Box(Modifier.fillMaxSize()) {
+  CompositionLocalProvider(LocalSnackbarHostState provides snackbar) {
+  NavDrawerHost(
+    items = drawerItems,
+    selected = lastTab,
+    onSelect = { tab(it as NavKey) },
+    secondary = drawerSecondary,
+    onSecondary = {
+      when (it) {
+        "report" -> runCatching { uriHandler.openUri(context.getString(R.string.issues_url)) }
+        "privacy" -> go(InfoScreen(InfoPage.PRIVACY.name))
+        "about" -> go(SettingsPage("ABOUT"))
+        else -> if (it is NavKey) tab(it)
+      }
+    },
+    gesturesEnabled = isTab,
+    title = "Nil Player",
+    subtitle = "Legacy",
+    version = appVersion(LocalContext.current),
+  ) {
   NavDisplay(
     backStack = backStack,
     modifier = Modifier.background(bg),
@@ -271,55 +310,9 @@ fun MainNavigation(start: List<NavKey>) {
   )
   }
   }
-  if (reveal > 0f) {
-    Box(
-      Modifier
-        .fillMaxWidth()
-        .layout { measurable, constraints ->
-          val placeable = measurable.measure(constraints)
-          val height = (placeable.height * reveal).roundToInt()
-          layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
-        }
-        .clipToBounds()
-        .graphicsLayer { alpha = reveal },
-    ) { BottomBar(lastTab, tab) }
-  }
+  SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
   }
 }
 
 private fun isTabSwitch(from: List<NavEntry<NavKey>>, to: List<NavEntry<NavKey>>): Boolean =
   from.lastOrNull()?.metadata?.containsKey(TabMeta) == true && to.lastOrNull()?.metadata?.containsKey(TabMeta) == true
-
-@Composable
-private fun BottomBar(selected: NavKey, onSelect: (NavKey) -> Unit) {
-  val tabs = listOf(
-    Triple(Home, "Home", R.drawable.ic_home),
-    Triple(SingleStream, "Stream", R.drawable.ic_stream),
-    Triple(Search, "Search", R.drawable.ic_search),
-    Triple(Samples, "Samples", R.drawable.ic_samples),
-    Triple(Settings, "Settings", R.drawable.ic_settings),
-  )
-  Surface(modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
-   Column {
-    np.com.sunilpr.nil.ui.m1.M1Divider()
-    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(56.dp)) {
-      tabs.forEach { (key, label, icon) ->
-        val active = selected == key
-        val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        Column(
-          Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .selectable(selected = active, role = Role.Tab) { onSelect(key) }
-            .padding(top = 8.dp, bottom = 6.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-          verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
-          Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1)
-        }
-      }
-    }
-   }
-  }
-}

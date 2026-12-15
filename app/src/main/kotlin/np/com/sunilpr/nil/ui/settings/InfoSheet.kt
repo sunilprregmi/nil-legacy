@@ -223,8 +223,6 @@ fun AboutHeader() {
       )
     }
     Spacer(Modifier.width(16.dp))
-    Box(Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), Alignment.Center) {
-      Icon(painterResource(R.drawable.ic_logo_mark), null, Modifier.size(56.dp), tint = Color.White)
-    }
+    np.com.sunilpr.nil.ui.m1.NilLogo(96.dp)
   }
 }

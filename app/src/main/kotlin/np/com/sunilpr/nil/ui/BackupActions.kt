@@ -52,6 +52,7 @@ fun rememberBackupFileImporter(onBusy: (Boolean) -> Unit = {}, onDone: (String) 
 @Composable
 fun rememberBackupFileExporter(): () -> Unit {
   val context = LocalContext.current.applicationContext
+  val snack = np.com.sunilpr.nil.ui.m1.LocalSnackbarHostState.current
   val scope = rememberCoroutineScope()
   val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
     if (uri != null) scope.launch {
@@ -59,7 +60,7 @@ fun rememberBackupFileExporter(): () -> Unit {
         val count = Backup.export(context, (context as NilApp).repository, uri)
         "Saved $count providers"
       } catch (_: Exception) { "Couldn't save the backup" }
-      Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+      if (snack != null) snack.showSnackbar(message) else Toast.makeText(context, message, Toast.LENGTH_LONG).show()
     }
   }
   return { np.com.sunilpr.nil.data.ParentalLock.keepThroughNextStop(); launcher.launch("nil-player-backup.json") }
@@ -68,6 +69,7 @@ fun rememberBackupFileExporter(): () -> Unit {
 @Composable
 fun rememberBackupSharer(): () -> Unit {
   val context = LocalContext.current
+  val snack = np.com.sunilpr.nil.ui.m1.LocalSnackbarHostState.current
   val app = context.applicationContext
   val scope = rememberCoroutineScope()
   return {
@@ -91,7 +93,7 @@ fun rememberBackupSharer(): () -> Unit {
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
-        Toast.makeText(app, "Couldn't share the backup", Toast.LENGTH_LONG).show()
+        if (snack != null) snack.showSnackbar("Couldn't share the backup") else Toast.makeText(app, "Couldn't share the backup", Toast.LENGTH_LONG).show()
       }
     }
   }

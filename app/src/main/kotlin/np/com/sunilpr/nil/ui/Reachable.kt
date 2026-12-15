@@ -22,6 +22,11 @@ import np.com.sunilpr.nil.ui.m1.MaterialTheme
 import np.com.sunilpr.nil.ui.m1.Text
 import np.com.sunilpr.nil.ui.m1.TopAppBarScrollBehavior
 import np.com.sunilpr.nil.ui.m1.M1Toolbar
+import np.com.sunilpr.nil.ui.m1.LocalDrawerOpener
+import np.com.sunilpr.nil.ui.m1.Icon
+import np.com.sunilpr.nil.ui.m1.IconButton
+import androidx.compose.ui.res.painterResource
+import np.com.sunilpr.nil.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -56,15 +61,10 @@ import np.com.sunilpr.nil.data.reachableMode
 import np.com.sunilpr.nil.player.DeviceCapabilities
 
 @Composable
-fun reachableEnabled(): Boolean {
-  val context = LocalContext.current.applicationContext
-  val enabled by remember { context.reachableMode() }.collectAsStateWithLifecycle(DeviceCapabilities.isOneUi)
-  return enabled
-}
+fun reachableEnabled(): Boolean = false
 
 @Composable
-fun useTallHeader(): Boolean =
-  DeviceCapabilities.isOneUi && reachableEnabled() && LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
+fun useTallHeader(): Boolean = false
 
 @Composable
 fun ReachableTopBar(
@@ -83,20 +83,12 @@ fun ReachableTopBar(
   navigationIcon: (@Composable () -> Unit)? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
-  val tall = useTallHeader()
-  val screen = LocalConfiguration.current.screenHeightDp
-  val expanded: Dp? = when {
-    tall -> (screen * 0.3f).dp.coerceIn(180.dp, 300.dp)
-    large -> 128.dp
-    else -> null
+  val openDrawer = LocalDrawerOpener.current
+  val hamburger: @Composable () -> Unit = {
+    IconButton(onClick = { openDrawer?.invoke() }) { Icon(painterResource(R.drawable.ic_menu), "Open navigation drawer") }
   }
-  M1Toolbar(
-    title = title,
-    navigationIcon = navigationIcon,
-    actions = actions,
-    scroll = if (expanded != null) scroll else null,
-    expandedHeight = expanded,
-  )
+  val icon: (@Composable () -> Unit)? = navigationIcon ?: if (openDrawer != null) hamburger else null
+  M1Toolbar(title = title, navigationIcon = icon, actions = actions)
 }
 
 @Composable

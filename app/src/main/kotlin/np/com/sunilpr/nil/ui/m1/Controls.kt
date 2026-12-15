@@ -1,6 +1,21 @@
 package np.com.sunilpr.nil.ui.m1
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -10,33 +25,23 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -45,7 +50,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -53,9 +57,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -249,7 +251,7 @@ fun FilledIconToggleButton(
   Surface(
     checked = checked,
     onCheckedChange = onCheckedChange,
-    modifier = modifier.defaultMinSize(48.dp, 48.dp),
+    modifier = modifier.size(48.dp),
     shape = CircleShape,
     color = if (checked) scheme.secondary else scheme.surfaceDim,
     contentColor = if (checked) scheme.onSecondary else scheme.onSurfaceVariant,
@@ -456,6 +458,42 @@ fun SingleChoiceSegmentedButtonRowScope.SegmentedButton(
   }
 }
 
+/** One Material 1 tab (48dp, upper-case label, 2dp accent underline) for scrollable tab strips. */
+@Composable
+fun M1Tab(
+  selected: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  interactionSource: androidx.compose.foundation.interaction.MutableInteractionSource? = null,
+  leadingIcon: (@Composable () -> Unit)? = null,
+  label: @Composable () -> Unit,
+) {
+  val accent = MaterialTheme.colorScheme.secondary
+  val ink = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant
+  Surface(
+    onClick = onClick,
+    modifier = modifier.height(48.dp).widthIn(min = 72.dp),
+    shape = RectangleShape,
+    color = Color.Transparent,
+    contentColor = ink,
+    interactionSource = interactionSource,
+  ) {
+    Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+      Row(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (leadingIcon != null) leadingIcon()
+        CompositionLocalProvider(LocalAllCaps provides true) {
+          ProvideTextStyle(MaterialTheme.typography.labelLarge) { label() }
+        }
+      }
+      if (selected) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(accent))
+    }
+  }
+}
+
 /* ------------------------------------------------------------------ Chips (32dp, 16dp radius) */
 
 object FilterChipDefaults { val IconSize = 18.dp }
@@ -557,29 +595,40 @@ fun LoadingIndicator(modifier: Modifier = Modifier, color: Color = MaterialTheme
 /** The raised white disc that Lollipop wraps around a refresh spinner. */
 @Composable
 fun ContainedLoadingIndicator(modifier: Modifier = Modifier) {
-  Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
-    Box(Modifier.fillMaxSize(), Alignment.Center) { LoadingIndicator(Modifier.fillMaxSize(0.6f)) }
+  Surface(modifier.defaultMinSize(48.dp, 48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
+    Box(Modifier.padding(8.dp), Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) }
   }
 }
 
+private fun seg(t: Float, from: Float, to: Float, easing: Easing): Float =
+  easing.transform(((t - from) / (to - from)).coerceIn(0f, 1f))
+
+/** Material 1 linear progress: a 4dp bar on a 30% track. Indeterminate is the two-bar sweep. */
 @Composable
-fun LinearWavyProgressIndicator(modifier: Modifier = Modifier) {
-  val accent = MaterialTheme.colorScheme.secondary
+fun LinearProgressIndicator(modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.secondary) {
   val transition = rememberInfiniteTransition(label = "bar")
-  val f by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing)), label = "slide")
+  val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "sweep")
   Canvas(modifier.fillMaxWidth().height(4.dp)) {
-    drawRect(accent.copy(alpha = 0.3f))
-    val barWidth = size.width * 0.4f
-    val x = -barWidth + (size.width + barWidth) * f
-    drawRect(accent, topLeft = Offset(x.coerceAtLeast(0f), 0f), size = Size((x + barWidth).coerceAtMost(size.width) - x.coerceAtLeast(0f), size.height))
+    drawRect(color.copy(alpha = 0.3f))
+    val w = size.width
+    fun bar(tail: Float, head: Float) {
+      if (head > tail) drawRect(color, Offset(w * tail, 0f), Size(w * (head - tail), size.height))
+    }
+    bar(seg(t, 0.15f, 0.65f, FastOutSlowInEasing), seg(t, 0f, 0.5f, LinearOutSlowInEasing))
+    bar(seg(t, 0.6f, 1f, FastOutSlowInEasing), seg(t, 0.45f, 0.85f, LinearOutSlowInEasing))
   }
 }
 
 @Composable
-fun LinearWavyProgressIndicator(progress: () -> Float, modifier: Modifier = Modifier) {
-  val accent = MaterialTheme.colorScheme.secondary
+fun LinearProgressIndicator(progress: () -> Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.secondary) {
   Canvas(modifier.fillMaxWidth().height(4.dp)) {
-    drawRect(accent.copy(alpha = 0.3f))
-    drawRect(accent, size = Size(size.width * progress().coerceIn(0f, 1f), size.height))
+    drawRect(color.copy(alpha = 0.3f))
+    drawRect(color, size = Size(size.width * progress().coerceIn(0f, 1f), size.height))
   }
 }
+
+@Composable
+fun LinearWavyProgressIndicator(modifier: Modifier = Modifier) = LinearProgressIndicator(modifier)
+
+@Composable
+fun LinearWavyProgressIndicator(progress: () -> Float, modifier: Modifier = Modifier) = LinearProgressIndicator(progress, modifier)

@@ -77,7 +77,7 @@ fun PermissionPrompts() {
       title = { Text("Keep playlists up to date") },
       text = { Text("Allow Nil Player to run without battery limits, so automatic playlist updates are not delayed or skipped while the phone sleeps.") },
       confirmButton = {
-        Button(
+        TextButton(
           onClick = {
             showBattery = false
             scope.launch { context.setAskedBattery() }
@@ -86,7 +86,7 @@ fun PermissionPrompts() {
         ) { Text("Allow") }
       },
       dismissButton = {
-        FilledTonalButton(
+        TextButton(
           onClick = { showBattery = false; scope.launch { context.setAskedBattery() } },
         ) { Text("Not now") }
       },

@@ -1,8 +1,7 @@
 <resources>
     <color name="splash_bg">#FAFAFC</color>
-    <color name="splash_icon">#3558A3</color>
     <color name="icon_bg">#3558A3</color>
     <color name="icon_fg">#FFFFFF</color>
-    <color name="icon_main_bg">#E3F2EB</color>
+    <color name="icon_main_bg">#FFFFFF</color>
     <color name="m1_accent">#FF4081</color>
 </resources>
