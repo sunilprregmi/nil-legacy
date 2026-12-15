@@ -21,8 +21,8 @@ android {
     applicationId = "np.com.sunilpr.nil.legacy"
     minSdk = 24
     targetSdk = 30
-    versionCode = 100
-    versionName = "1.0.0"
+    versionCode = 101
+    versionName = "1.0.1"
   }
 
   signingConfigs {
@@ -84,6 +84,7 @@ dependencies {
   implementation(libs.paging.compose)
   implementation(libs.datastore.preferences)
   implementation(libs.work.runtime.ktx)
+  implementation(libs.profileinstaller)
   implementation(libs.androidx.annotation.experimental)
   implementation(libs.media3.exoplayer)
   implementation(libs.media3.exoplayer.hls)

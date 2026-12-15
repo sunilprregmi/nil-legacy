@@ -64,14 +64,18 @@ Adult channels are hidden by default and there is an optional parental lock. You
 ## Screenshots
 
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="30%" alt="Smooth, gesture-friendly video player">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="30%" alt="Organise all your playlists in one place">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="30%" alt="Play direct links with custom headers">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="23%" alt="All your playlists in one place">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="23%" alt="Browse channels by group">
 </p>
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="30%" alt="Instant search across playlists">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="30%" alt="Switch channels without leaving">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="30%" alt="Private by design">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="46%" alt="Smooth, gesture-friendly player">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="46%" alt="Switch channels without leaving">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="23%" alt="Instant search across playlists">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="23%" alt="Play direct links with custom headers">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg" width="23%" alt="Built-in stream samples">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="23%" alt="Grid or list, your choice">
 </p>
 
 ## Install

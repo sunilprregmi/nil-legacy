@@ -1,0 +1,4 @@
+• New blue and pink app icon
+• Classic Material icons throughout
+• Search page uses tabs and an expandable search bar
+• Smoother animations with a baseline profile

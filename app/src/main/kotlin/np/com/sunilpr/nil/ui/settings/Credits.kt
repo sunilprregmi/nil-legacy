@@ -26,6 +26,7 @@ object Credits {
     Credit("AndroidX Core KTX", "1.18.0", "Apache-2.0", ANDROIDX, "Android helpers"),
     Credit("AndroidX Room", "2.8.4", "Apache-2.0", ANDROIDX, "Stores providers and channels on the phone"),
     Credit("AndroidX Paging", "3.3.6", "Apache-2.0", ANDROIDX, "Loads long channel lists page by page"),
+    Credit("AndroidX ProfileInstaller", "1.4.1", "Apache-2.0", ANDROIDX, "Compiles the app ahead of time for smoother animations"),
     Credit("AndroidX DataStore", "1.2.0", "Apache-2.0", ANDROIDX, "Stores your settings"),
     Credit("AndroidX WorkManager", "2.10.1", "Apache-2.0", ANDROIDX, "Automatic playlist updates"),
     Credit("Coil", "3.3.0", "Apache-2.0", "https://github.com/coil-kt/coil", "Loads logos and channel images"),

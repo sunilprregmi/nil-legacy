@@ -1,0 +1,5 @@
+# Baseline profile: pre-compile the app's own code so animations and page transitions
+# do not stutter while ART is still interpreting it (sideloaded APKs get no Play cloud profile).
+HSPLnp/com/sunilpr/nil/**;->**(**)**
+PLnp/com/sunilpr/nil/**;->**(**)**
+Lnp/com/sunilpr/nil/**;
