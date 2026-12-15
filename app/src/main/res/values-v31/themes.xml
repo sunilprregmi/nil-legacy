@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.NilPlayer" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="android:colorAccent">@color/m1_accent</item>
+    </style>
+</resources>

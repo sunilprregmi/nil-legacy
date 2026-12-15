@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">Nil Player</string>
+    <string name="launcher_calendar" translatable="false">Calendar</string>
+    <string name="launcher_gallery" translatable="false">Gallery</string>
+    <string name="samples_url" translatable="false">https://github.com/sunilprregmi/teststreams/raw/refs/heads/main/devicetest/sample.json</string>
+    <string name="project_url" translatable="false">https://github.com/sunilprregmi/nil-legacy/</string>
+    <string name="developer_url" translatable="false">https://sunilprasad.com.np</string>
+    <string name="shortcut_stream_short">Stream</string>
+    <string name="shortcut_stream_long">Play a stream</string>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search channels</string>
+    <string name="shortcut_add_short">Add provider</string>
+    <string name="shortcut_add_long">Add a provider</string>
+</resources>
